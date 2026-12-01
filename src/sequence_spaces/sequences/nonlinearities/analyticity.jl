@@ -5,12 +5,23 @@ function _check_branch_cut_poles(nl::Nonlinearity, a::Sequence, ν::Tuple, image
     _isentire(nl) && return true
     s = space(a)
     _validate_rate(s, ν)
-    n = _sweep_length(s, ν)
-    sz = _sweep_fft_size(s, ν)
-    for r ∈ Iterators.product(_radii_sweeps(s, ν, n)...)
-        _sweep_segment(nl, a, r, image_radius, sz) || return false
-    end
-    return true
+    return _sweep(nl, a, _radii_sweeps(s, ν), image_radius, _sweep_fft_size(s, ν), _sweep_depth(s, ν))
+end
+
+# the box of the radii is checked as a whole, and bisected only where the check fails
+function _sweep(nl::Nonlinearity, a::Sequence, r::Tuple, image_radius, sz, depth)
+    _sweep_segment(nl, a, r, image_radius, sz) && return true
+    halves = map(_halves, r)
+    (depth == 0 || all(h -> length(h) == 1, halves)) && return false
+    return all(h -> _sweep(nl, a, h, image_radius, sz, depth - 1), Iterators.product(halves...))
+end
+
+# the outer half first: this is where the check is the most likely to fail
+_halves(r::Interval) = filter(!isempty_interval, reverse(bisect(r)))
+function _halves((r₁, r₂)::Tuple)
+    r₁ == r₂ && return ((r₁, r₂),)
+    m = (r₁ + r₂) / 2
+    return ((m, r₂), (r₁, m))
 end
 
 _sweep_segment(nl::Nonlinearity, a::Sequence, r::Tuple{Interval,Vararg{Interval}}, image_radius, sz) =
@@ -61,10 +72,12 @@ _validate_rate(s::TensorSpace, ν::Tuple) = foreach(_validate_rate, spaces(s), �
 
 #-
 
-_sweep_length(s::SequenceSpace, ::Tuple{Vararg{Interval}}) =
-    max(maximum(fft_size(s)), 64)
-_sweep_length(::SequenceSpace, ::NTuple{N,Any}) where {N} =
-    max(2, floor(Int, 64^(1/N)))
+# number of bisections: at most max(maximum(fft_size(s)), 64) segments per direction with intervals, and
+# at most 64 segments in floating point
+_sweep_depth(s::SequenceSpace, ::Tuple{Vararg{Interval}}) =
+    ceil(Int, log2(max(maximum(fft_size(s)), 64)))
+_sweep_depth(::SequenceSpace, ::NTuple{N,Any}) where {N} =
+    fld(6, N)
 
 _sweep_fft_size(s::SequenceSpace, ::Tuple{Vararg{Interval}}) =
     _oversampled_fft_size(s)
@@ -72,15 +85,14 @@ _sweep_fft_size(s::SequenceSpace, ::NTuple{N,Any}) where {N} =
     2^cld(3, N) .* _oversampled_fft_size(s)
 
 
-_radii_sweeps(s::BaseSpace, ν::Tuple{Any}, n) = (_direction_sweep(s, ν[1], n),)
-_radii_sweeps(s::TensorSpace{<:NTuple{N,BaseSpace}}, ν::NTuple{N,Any}, n) where {N} =
-    map((sᵢ, νᵢ) -> _direction_sweep(sᵢ, νᵢ, n), spaces(s), ν)
+_radii_sweeps(s::BaseSpace, ν::Tuple{Any}) = (_direction_sweep(s, ν[1]),)
+_radii_sweeps(s::TensorSpace{<:NTuple{N,BaseSpace}}, ν::NTuple{N,Any}) where {N} =
+    map(_direction_sweep, spaces(s), ν)
 
-_direction_sweep(::Taylor,    ν::Interval, n) = mince(interval(0, sup(ν)), n)
-_direction_sweep(::Fourier,   ν::Interval, n) = mince(hull(inv(ν), ν), n)
-_direction_sweep(::Chebyshev, ν::Interval, n) = mince(interval(1, sup(ν)), n)
+_direction_sweep(::Taylor,    ν::Interval) = interval(0, sup(ν))
+_direction_sweep(::Fourier,   ν::Interval) = hull(inv(ν), ν)
+_direction_sweep(::Chebyshev, ν::Interval) = interval(1, sup(ν))
 
-_direction_sweep(::Taylor,    ν, n) = _consecutive_pairs(LinRange(zero(ν), ν, n))
-_direction_sweep(::Fourier,   ν, n) = _consecutive_pairs(LinRange(inv(ν), ν, n))
-_direction_sweep(::Chebyshev, ν, n) = _consecutive_pairs(LinRange(one(ν), ν, n))
-_consecutive_pairs(collection) = zip(collection, Iterators.drop(collection, 1))
+_direction_sweep(::Taylor,    ν) = (zero(float(ν)), float(ν))
+_direction_sweep(::Fourier,   ν) = (inv(float(ν)), float(ν))
+_direction_sweep(::Chebyshev, ν) = (one(float(ν)), float(ν))

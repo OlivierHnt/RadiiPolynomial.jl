@@ -80,7 +80,7 @@ end
 
 # one rate per direction
 _analyticity_rate(X::BanachSpace) = Tuple(_analyticity_rate(weight(X)))
-_analyticity_rate(w::Tuple{Vararg{Weight}}) = map(_analyticity_rate, w)
+_analyticity_rate(w::Tuple{Vararg{Weight}}) = promote(map(_analyticity_rate, w)...)
 _analyticity_rate(w::GeometricWeight) = rate(w)
 _analyticity_rate(::IdentityWeight) = exact(1)
 _analyticity_rate(w::Weight) = throw(ArgumentError("analyticity check requires a geometric weight, i.e. ω_k = ν^{|k|}; got $(_prettystring(w))"))

@@ -46,7 +46,7 @@ function (nl::Nonlinearity)(a::InfiniteSequence; codomain::Union{Nothing,Sequenc
     seq_a = _maybe_desym(sequence(a)) # the bound is computed on the full lattice
     ε = total_error(a)
 
-    ν = _analyticity_rate(banachspace(a))
+    ν = convert.(real(eltype(a)), _analyticity_rate(banachspace(a)))
 
     ρ = _safe_iszero(ε) ? ε : exact(1) + ε # any ρ > ε is valid, with the bound ε M / (ρ - ε); here ρ - ε = 1
 

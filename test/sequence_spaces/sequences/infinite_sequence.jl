@@ -216,4 +216,65 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
         @test isequal_interval(ie[1], interval(1.875, 2.125)) # the weight of the orbit {-1, 1} is 2 + 2
         @test all(isequal_interval.(ie[:], coefficients(project(ie, s))))
     end
+
+    @testset "recenter" begin
+        b = InfiniteSequence(Sequence(Taylor(2), [1.0, 2.0, 0.5]), Ell1(); finite_error = 0.125, tail_error = 0.25)
+
+        # same space: nothing is lost
+        @test sequence(recenter(b, Taylor(2))) == sequence(b)
+        @test _infseq_errors(recenter(b, Taylor(2))) == _infseq_errors(b)
+
+        # lower order: the coefficients beyond the order and the finite error join the tail
+        c = recenter(b, Taylor(1))
+        @test sequence(c) == Sequence(Taylor(1), [1.0, 2.0])
+        @test _infseq_errors(c) == (0.125, 0.125 + 0.25 + 0.5, 0.375 + 0.5)
+
+        # higher order: the tail error partly sits on the indices of the space
+        c = recenter(b, Taylor(4))
+        @test sequence(c) == Sequence(Taylor(4), [1.0, 2.0, 0.5, 0.0, 0.0])
+        @test _infseq_errors(c) == (0.375, 0.25, 0.375)
+
+        # the coefficients kept are not counted as lost, whatever their width
+        bi = InfiniteSequence(Sequence(Taylor(2), [interval(1.0, 1.5), interval(2.0, 2.5), interval(0.5, 0.75)]), Ell1(); total_error = interval(0.125))
+        c = recenter(bi, Taylor(1))
+        @test all(isequal_interval.(coefficients(c), [interval(1.0, 1.5), interval(2.0, 2.5)]))
+        @test all(isequal_interval.(_infseq_errors(c), (interval(0.125), interval(0.125) + interval(0.5, 0.75), interval(0.125) + interval(0.5, 0.75))))
+
+        # tensor space, neither included in the other
+        s = Taylor(2) ⊗ Fourier(1, 1.0)
+        bt = InfiniteSequence(Sequence(s, collect(1.0:9.0)), Ell1(); finite_error = 0.125, tail_error = 0.25)
+        c = recenter(bt, Taylor(1) ⊗ Fourier(2, 1.0))
+        @test sequence(c) == project(sequence(bt), Taylor(1) ⊗ Fourier(2, 1.0))
+        @test _infseq_errors(c) == (0.375, 0.375 + 18.0, 0.375 + 18.0)
+
+        # symmetry: the part without the symmetry joins the finite error
+        ℱ = Fourier(1, 1.0)
+        bf = InfiniteSequence(Sequence(ℱ, [3.0, 1.0, 5.0]), Ell1(); finite_error = 0.125, tail_error = 0.25)
+        c = recenter(bf, evensym(ℱ))
+        @test sequence(c) == Sequence(evensym(ℱ), [1.0, 4.0])
+        @test _infseq_errors(c) == (0.125 + 2.0, 0.25, 0.375 + 2.0)
+        # back on the full space: nothing is lost
+        d = recenter(c, ℱ)
+        @test sequence(d) == Sequence(ℱ, [4.0, 1.0, 4.0])
+        @test _infseq_errors(d) == _infseq_errors(c)
+        # symmetry and lower order
+        c = recenter(bf, evensym(Fourier(0, 1.0)))
+        @test sequence(c) == Sequence(evensym(Fourier(0, 1.0)), [1.0])
+        @test _infseq_errors(c) == (0.125, 0.375 + 8.0, 0.375 + 8.0)
+
+        # a sequence enclosed by the input is enclosed by the output
+        x = Sequence(Fourier(2, 1.0), [0.01, 3.05, 1.0, 4.95, -0.02])
+        @test norm(x - sequence(bf), Ell1()) ≤ total_error(bf)
+        for s_dest ∈ (evensym(ℱ), oddsym(ℱ), Fourier(0, 1.0), Fourier(3, 1.0), evensym(Fourier(3, 1.0)))
+            c = recenter(bf, s_dest)
+            Π = Projection(desymmetrize(s_dest))
+            e = x - project(sequence(c), desymmetrize(s_dest) ∪ space(x))
+            @test norm(e, Ell1()) ≤ total_error(c)
+            @test norm(Π * e, Ell1()) ≤ finite_error(c)
+            @test norm(e - project(Π * e, space(e)), Ell1()) ≤ tail_error(c)
+        end
+
+        @test recenter(a, Taylor(1)) == project(a, Taylor(1))
+        @test_throws ArgumentError recenter(b, Fourier(1, 1.0))
+    end
 end

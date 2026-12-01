@@ -412,6 +412,39 @@ function project!(c::Sequence, a::InfiniteSequence)
     return c
 end
 
+#
+
+function recenter(a::InfiniteSequence, space_dest::SequenceSpace)
+    seq = sequence(a)
+    X = banachspace(a)
+    c = project(seq, space_dest)
+    space_a = desymmetrize(space(a))
+    dspace_dest = desymmetrize(space_dest)
+    # part of `sequence(a)` lost by the projection, on and outside the indices of `space_dest`
+    lost = _lost_part(seq, c, space_a ∪ dspace_dest)
+    lost_tail = copy(lost)
+    coefficients(view(lost_tail, dspace_dest)) .= zero(eltype(lost_tail))
+    lost_finite = project(lost, dspace_dest)
+    #
+    fe, te, tote = finite_error(a), tail_error(a), total_error(a)
+    both = min(fe + te, tote)
+    new_finite = ifelse(issubset(dspace_dest, space_a), fe, both) + norm(lost_finite, X)
+    new_tail   = ifelse(issubset(space_a, dspace_dest), te, both) + norm(lost_tail, X)
+    new_total  = tote + norm(lost, X)
+    return _infinite_sequence(c, new_finite, new_tail, new_total, X)
+end
+
+recenter(a::Sequence, space_dest::SequenceSpace) = project(a, space_dest)
+
+# `a - c` on `s`; exactly zero where `c` has the coefficients of `a`
+function _lost_part(a::Sequence, c::Sequence, s::SequenceSpace)
+    lost = project(a, s) - project(c, s)
+    if _has_symmetry(space(c), space(a))
+        coefficients(view(lost, desymmetrize(space(c)) ∩ desymmetrize(space(a)))) .= zero(eltype(lost))
+    end
+    return lost
+end
+
 
 
 

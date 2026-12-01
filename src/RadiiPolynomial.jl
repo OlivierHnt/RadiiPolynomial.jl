@@ -78,7 +78,7 @@ include("sequence_spaces/linear_operators/linear_operator.jl")
         Add, Negate, ComposedOperator, UniformScalingOperator
     export UniformScaling, I
 include("sequence_spaces/linear_operators/projection.jl")
-    export Projection, project, project!
+    export Projection, project, project!, recenter
 #- operations
 import LinearAlgebra: mul!
 include("sequence_spaces/linear_operators/action.jl")

@@ -17,16 +17,13 @@ Fields:
 - `banachspace :: U`
 
 Constructors:
-- `InfiniteSequence(sequence, finite_error, tail_error, total_error, banachspace)`
-- `InfiniteSequence(sequence, banachspace; finite_error = 0, tail_error = 0, total_error = ...)`
-- `InfiniteSequence(sequence, banachspace)`: all errors zero.
-- `InfiniteSequence(space, coefficients, banachspace)`
-- `InfiniteSequence(space, coefficients, finite_error, tail_error, total_error, banachspace)`
+- `InfiniteSequence(sequence, banachspace; finite_error, tail_error, total_error)`
+- `InfiniteSequence(space, coefficients, banachspace; finite_error, tail_error, total_error)`
 
 # Example
 
 ```jldoctest
-julia> InfiniteSequence(Sequence(Taylor(2), [1.0, 2.0, 1.0]), 0.0, 0.1, 0.1, Ell1())
+julia> InfiniteSequence(Sequence(Taylor(2), [1.0, 2.0, 1.0]), Ell1(); finite_error = 0.0, tail_error = 0.1, total_error = 0.1)
 Sequence in Taylor(2) with coefficients Vector{Float64}:
  1.0
  2.0
@@ -50,7 +47,7 @@ struct InfiniteSequence{T<:SequenceSpace,S<:AbstractVector,R<:Real,U<:BanachSpac
         new{T,S,R,U}(sequence, sequence_norm, finite_error, tail_error, total_error, full_norm, banachspace)
 end
 
-function InfiniteSequence{T,S,R,U}(sequence::Sequence{T,S}, finite_error::R, tail_error::R, total_error::R, banachspace::U) where {T<:SequenceSpace,S<:AbstractVector,R<:Real,U<:BanachSpace}
+function _infinite_sequence(sequence::Sequence{T,S}, finite_error::R, tail_error::R, total_error::R, banachspace::U) where {T<:SequenceSpace,S<:AbstractVector,R<:Real,U<:BanachSpace}
     _iscompatbanachspace(space(sequence), banachspace) || return throw(ArgumentError("invalid norm for the sequence space"))
     (inf(finite_error) ≥ 0) & (inf(tail_error) ≥ 0) & (inf(total_error) ≥ 0) || return throw(ArgumentError("errors must be non-negative"))
     total_ = min(finite_error + tail_error, total_error)
@@ -59,32 +56,26 @@ function InfiniteSequence{T,S,R,U}(sequence::Sequence{T,S}, finite_error::R, tai
     return _unsafe_infinite_sequence(sequence, seq_norm, finite_, tail_, total_, seq_norm + total_, banachspace)
 end
 
-InfiniteSequence(sequence::Sequence{T,S}, finite_error::R, tail_error::R, total_error::R, banachspace::U) where {T<:SequenceSpace,S<:AbstractVector,R<:Real,U<:BanachSpace} =
-    InfiniteSequence{T,S,R,U}(sequence, finite_error, tail_error, total_error, banachspace)
-
-function InfiniteSequence(sequence::Sequence{<:SequenceSpace}, finite_error::Real, tail_error::Real, total_error::Real, banachspace::BanachSpace)
+function _infinite_sequence(sequence::Sequence{<:SequenceSpace}, finite_error::Real, tail_error::Real, total_error::Real, banachspace::BanachSpace)
     fe, te, tote = promote(finite_error, tail_error, total_error)
-    return InfiniteSequence(sequence, fe, te, tote, banachspace)
+    return _infinite_sequence(sequence, fe, te, tote, banachspace)
 end
 
-function InfiniteSequence(sequence::Sequence{<:SequenceSpace}, banachspace::BanachSpace; finite_error = nothing, tail_error = nothing, total_error = nothing)
-    R_zero = zero(real(eltype(sequence)))
+function InfiniteSequence(sequence::Sequence{<:SequenceSpace}, banachspace::BanachSpace; finite_error::Union{Real,Nothing} = nothing, tail_error::Union{Real,Nothing} = nothing, total_error::Union{Real,Nothing} = nothing)
     if total_error !== nothing
         fe = something(finite_error, total_error)
         te = something(tail_error, total_error)
-        return InfiniteSequence(sequence, fe, te, total_error, banachspace)
+        return _infinite_sequence(sequence, fe, te, total_error, banachspace)
     else
+        R_zero = zero(real(eltype(sequence)))
         fe = something(finite_error, R_zero)
         te = something(tail_error, R_zero)
-        return InfiniteSequence(sequence, fe, te, fe + te, banachspace)
+        return _infinite_sequence(sequence, fe, te, fe + te, banachspace)
     end
 end
 
-InfiniteSequence(space::SequenceSpace, coefficients::AbstractVector, banachspace::BanachSpace) =
-    InfiniteSequence(Sequence(space, coefficients), banachspace)
-
-InfiniteSequence(space::SequenceSpace, coefficients::AbstractVector, finite_error::Real, tail_error::Real, total_error::Real, banachspace::BanachSpace) =
-    InfiniteSequence(Sequence(space, coefficients), finite_error, tail_error, total_error, banachspace)
+InfiniteSequence(space::SequenceSpace, coefficients::AbstractVector, banachspace::BanachSpace; finite_error::Union{Real,Nothing} = nothing, tail_error::Union{Real,Nothing} = nothing, total_error::Union{Real,Nothing} = nothing) =
+    InfiniteSequence(Sequence(space, coefficients), banachspace; finite_error = finite_error, tail_error = tail_error, total_error = total_error)
 
 # requires X to be a Banach algebra under convolution: ℓ¹-type norms only
 _iscompatbanachspace(::SequenceSpace, ::BanachSpace) = false
@@ -133,9 +124,9 @@ Base.:(==)(a::InfiniteSequence, b::InfiniteSequence) = # by-pass default
     (sequence(a) == sequence(b)) & iszero(total_error(a)) & iszero(total_error(b))
 
 IntervalArithmetic.interval(::Type{T}, a::InfiniteSequence) where {T<:IntervalArithmetic.NumTypes} =
-    InfiniteSequence(interval(T, sequence(a)), interval(T, finite_error(a)), interval(T, tail_error(a)), interval(T, total_error(a)), interval(T, banachspace(a)))
+    _infinite_sequence(interval(T, sequence(a)), interval(T, finite_error(a)), interval(T, tail_error(a)), interval(T, total_error(a)), interval(T, banachspace(a)))
 IntervalArithmetic.interval(a::InfiniteSequence) =
-    InfiniteSequence(interval(sequence(a)), interval(finite_error(a)), interval(tail_error(a)), interval(total_error(a)), interval(banachspace(a)))
+    _infinite_sequence(interval(sequence(a)), interval(finite_error(a)), interval(tail_error(a)), interval(total_error(a)), interval(banachspace(a)))
 
 Base.copy(a::InfiniteSequence) = _unsafe_infinite_sequence(copy(sequence(a)), sequence_norm(a), finite_error(a), tail_error(a), total_error(a), a.full_norm, banachspace(a))
 Base.zero(a::InfiniteSequence) = InfiniteSequence(zero(sequence(a)), banachspace(a))

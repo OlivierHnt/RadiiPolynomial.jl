@@ -435,7 +435,7 @@ function differentiate(a::InfiniteSequence, α::Union{Int,Tuple{Vararg{Int}}}=1)
     new_tail   = _safe_iszero(te) ? te : _derivative_tail_error(X, s, α) * te
     new_total  = _safe_iszero(to) ? to : _derivative_total_error(X, s, α) * to
     # the constructor already stores min(new_finite + new_tail, new_total) as the total error
-    return InfiniteSequence(c, new_finite, new_tail, new_total, Ell1())
+    return _infinite_sequence(c, new_finite, new_tail, new_total, Ell1())
 end
 
 #-

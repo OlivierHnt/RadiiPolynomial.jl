@@ -232,7 +232,7 @@ _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
     @testset "InfiniteSequence: power by squaring" begin
         # the coefficients and errors are dyadic, so every product below is exact and the power
         # equals the association of `*` it is computed with, in every field
-        a = InfiniteSequence(Sequence(Taylor(1), [1.0, 2.0]), 0.0, 0.5, 0.5, Ell1())
+        a = InfiniteSequence(Sequence(Taylor(1), [1.0, 2.0]), Ell1(); finite_error = 0.0, tail_error = 0.5, total_error = 0.5)
         a² = a * a
         for (n, ref) ∈ ((3, a * a²), (6, a² * (a² * a²)))
             r = a^n

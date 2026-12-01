@@ -383,7 +383,7 @@ function integrate(a::InfiniteSequence, ℰ::Union{Nothing,Evaluation,Tuple{Vara
     new_tail   = _safe_iszero(te) ? te : _integral_tail_error(X, s, ℰ) * te
     new_total  = _safe_iszero(to) ? to : _integral_total_error(X, s, ℰ) * to
     # the constructor already stores min(new_finite + new_tail, new_total) as the total error
-    return InfiniteSequence(c, new_finite, new_tail, new_total, X)
+    return _infinite_sequence(c, new_finite, new_tail, new_total, X)
 end
 
 #-

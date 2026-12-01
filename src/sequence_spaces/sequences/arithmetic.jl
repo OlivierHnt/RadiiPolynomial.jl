@@ -53,30 +53,30 @@ end
 #
 
 Base.:+(a::Sequence) = Sequence(space(a), +(coefficients(a)))
-Base.:+(a::InfiniteSequence) = InfiniteSequence(+(sequence(a)), finite_error(a), tail_error(a), total_error(a), banachspace(a))
+Base.:+(a::InfiniteSequence) = _infinite_sequence(+(sequence(a)), finite_error(a), tail_error(a), total_error(a), banachspace(a))
 
 Base.:-(a::Sequence) = Sequence(space(a), -(coefficients(a)))
-Base.:-(a::InfiniteSequence) = InfiniteSequence(-(sequence(a)), finite_error(a), tail_error(a), total_error(a), banachspace(a))
+Base.:-(a::InfiniteSequence) = _infinite_sequence(-(sequence(a)), finite_error(a), tail_error(a), total_error(a), banachspace(a))
 
 Base.:*(a::Sequence, b::Number) = Sequence(space(a), *(coefficients(a), b))
 Base.:*(b::Number, a::Sequence) = Sequence(space(a), *(b, coefficients(a)))
-Base.:*(a::InfiniteSequence, b::Number) = InfiniteSequence(sequence(a) * b, finite_error(a) * abs(b), tail_error(a) * abs(b), total_error(a) * abs(b), banachspace(a))
-Base.:*(a::Number, b::InfiniteSequence) = InfiniteSequence(a * sequence(b), abs(a) * finite_error(b), abs(a) * tail_error(b), abs(a) * total_error(b), banachspace(b))
+Base.:*(a::InfiniteSequence, b::Number) = _infinite_sequence(sequence(a) * b, finite_error(a) * abs(b), tail_error(a) * abs(b), total_error(a) * abs(b), banachspace(a))
+Base.:*(a::Number, b::InfiniteSequence) = _infinite_sequence(a * sequence(b), abs(a) * finite_error(b), abs(a) * tail_error(b), abs(a) * total_error(b), banachspace(b))
 
 Base.:/(a::Sequence, b::Number) = Sequence(space(a), /(coefficients(a), b))
 Base.:\(b::Number, a::Sequence) = Sequence(space(a), \(b, coefficients(a)))
-Base.:/(a::InfiniteSequence, b::Number) = InfiniteSequence(sequence(a) / b, finite_error(a) / abs(b), tail_error(a) / abs(b), total_error(a) / abs(b), banachspace(a))
-Base.:\(b::Number, a::InfiniteSequence) = InfiniteSequence(b \ sequence(a), abs(b) \ finite_error(a), abs(b) \ tail_error(a), abs(b) \ total_error(a), banachspace(a))
+Base.:/(a::InfiniteSequence, b::Number) = _infinite_sequence(sequence(a) / b, finite_error(a) / abs(b), tail_error(a) / abs(b), total_error(a) / abs(b), banachspace(a))
+Base.:\(b::Number, a::InfiniteSequence) = _infinite_sequence(b \ sequence(a), abs(b) \ finite_error(a), abs(b) \ tail_error(a), abs(b) \ total_error(a), banachspace(a))
 
 rmul!(a::Sequence, b::Number) = Sequence(space(a), rmul!(coefficients(a), b))
 lmul!(b::Number, a::Sequence) = Sequence(space(a), lmul!(b, coefficients(a)))
-rmul!(a::InfiniteSequence, b::Number) = InfiniteSequence(rmul!(sequence(a), b), finite_error(a) * abs(b), tail_error(a) * abs(b), total_error(a) * abs(b), banachspace(a))
-lmul!(b::Number, a::InfiniteSequence) = InfiniteSequence(lmul!(b, sequence(a)), abs(b) * finite_error(a), abs(b) * tail_error(a), abs(b) * total_error(a), banachspace(a))
+rmul!(a::InfiniteSequence, b::Number) = _infinite_sequence(rmul!(sequence(a), b), finite_error(a) * abs(b), tail_error(a) * abs(b), total_error(a) * abs(b), banachspace(a))
+lmul!(b::Number, a::InfiniteSequence) = _infinite_sequence(lmul!(b, sequence(a)), abs(b) * finite_error(a), abs(b) * tail_error(a), abs(b) * total_error(a), banachspace(a))
 
 rdiv!(a::Sequence, b::Number) = Sequence(space(a), rdiv!(coefficients(a), b))
 ldiv!(b::Number, a::Sequence) = Sequence(space(a), ldiv!(b, coefficients(a)))
-rdiv!(a::InfiniteSequence, b::Number) = InfiniteSequence(rdiv!(sequence(a), b), finite_error(a) / abs(b), tail_error(a) / abs(b), total_error(a) / abs(b), banachspace(a))
-ldiv!(b::Number, a::InfiniteSequence) = InfiniteSequence(ldiv!(b, sequence(a)), abs(b) \ finite_error(a), abs(b) \ tail_error(a), abs(b) \ total_error(a), banachspace(a))
+rdiv!(a::InfiniteSequence, b::Number) = _infinite_sequence(rdiv!(sequence(a), b), finite_error(a) / abs(b), tail_error(a) / abs(b), total_error(a) / abs(b), banachspace(a))
+ldiv!(b::Number, a::InfiniteSequence) = _infinite_sequence(ldiv!(b, sequence(a)), abs(b) \ finite_error(a), abs(b) \ tail_error(a), abs(b) \ total_error(a), banachspace(a))
 
 for (f, f!, rf!, lf!, _f!, _rf!, _lf!) ∈ ((:(Base.:+), :add!, :radd!, :ladd!, :_add!, :_radd!, :_ladd!),
         (:(Base.:-), :sub!, :rsub!, :lsub!, :_sub!, :_rsub!, :_lsub!))
@@ -93,7 +93,7 @@ for (f, f!, rf!, lf!, _f!, _rf!, _lf!) ∈ ((:(Base.:+), :add!, :radd!, :ladd!, 
             c = $f(sequence(a), sequence(b))
             fe_a, te_a = _errors_on(a, space(c))
             fe_b, te_b = _errors_on(b, space(c))
-            return InfiniteSequence(c, fe_a + fe_b, te_a + te_b, total_error(a) + total_error(b), banachspace(a) ∩ banachspace(b))
+            return _infinite_sequence(c, fe_a + fe_b, te_a + te_b, total_error(a) + total_error(b), banachspace(a) ∩ banachspace(b))
         end
         $f(a::InfiniteSequence, b::Sequence) = $f(a, InfiniteSequence(b, banachspace(a)))
         $f(a::Sequence, b::InfiniteSequence) = $f(InfiniteSequence(a, banachspace(b)), b)
@@ -350,8 +350,8 @@ function Base.:+(a::Sequence{<:SymmetricSpace}, b::Number)
     return Projection(space_c) * (da + b)
 end
 Base.:+(b::Number, a::Sequence{<:SequenceSpace}) = +(a, b)
-Base.:+(a::InfiniteSequence, b::Number) = InfiniteSequence(sequence(a) + b, finite_error(a), tail_error(a), total_error(a), banachspace(a))
-Base.:+(b::Number, a::InfiniteSequence) = InfiniteSequence(b + sequence(a), finite_error(a), tail_error(a), total_error(a), banachspace(a))
+Base.:+(a::InfiniteSequence, b::Number) = _infinite_sequence(sequence(a) + b, finite_error(a), tail_error(a), total_error(a), banachspace(a))
+Base.:+(b::Number, a::InfiniteSequence) = _infinite_sequence(b + sequence(a), finite_error(a), tail_error(a), total_error(a), banachspace(a))
 
 Base.:-(a::Sequence{<:SequenceSpace}, b::Number) = +(a, -b)
 function Base.:-(b::Number, a::Sequence{<:NoSymSpace})
@@ -367,13 +367,13 @@ function Base.:-(b::Number, a::Sequence{<:SymmetricSpace})
     space_c = SymmetricSpace(dsa, _sym_with_cst_coef(symmetry(space(a))))
     return Projection(space_c) * (b - da)
 end
-Base.:-(a::InfiniteSequence, b::Number) = InfiniteSequence(sequence(a) - b, finite_error(a), tail_error(a), total_error(a), banachspace(a))
-Base.:-(b::Number, a::InfiniteSequence) = InfiniteSequence(b - sequence(a), finite_error(a), tail_error(a), total_error(a), banachspace(a))
+Base.:-(a::InfiniteSequence, b::Number) = _infinite_sequence(sequence(a) - b, finite_error(a), tail_error(a), total_error(a), banachspace(a))
+Base.:-(b::Number, a::InfiniteSequence) = _infinite_sequence(b - sequence(a), finite_error(a), tail_error(a), total_error(a), banachspace(a))
 
 radd!(a::Sequence{<:SequenceSpace}, b::Number) = _radd!(a, b)
 ladd!(b::Number, a::Sequence{<:SequenceSpace}) = _radd!(a, b)
-radd!(a::InfiniteSequence{<:SequenceSpace}, b::Number) = InfiniteSequence(radd!(sequence(a), b), finite_error(a), tail_error(a), total_error(a), banachspace(a))
-ladd!(b::Number, a::InfiniteSequence{<:SequenceSpace}) = InfiniteSequence(ladd!(b, sequence(a)), finite_error(a), tail_error(a), total_error(a), banachspace(a))
+radd!(a::InfiniteSequence{<:SequenceSpace}, b::Number) = _infinite_sequence(radd!(sequence(a), b), finite_error(a), tail_error(a), total_error(a), banachspace(a))
+ladd!(b::Number, a::InfiniteSequence{<:SequenceSpace}) = _infinite_sequence(ladd!(b, sequence(a)), finite_error(a), tail_error(a), total_error(a), banachspace(a))
 
 rsub!(a::Sequence{<:SequenceSpace}, b::Number) = _radd!(a, -b)
 function lsub!(b::Number, a::Sequence{<:SequenceSpace})
@@ -382,8 +382,8 @@ function lsub!(b::Number, a::Sequence{<:SequenceSpace})
     _radd!(a, b)
     return a
 end
-rsub!(a::InfiniteSequence{<:SequenceSpace}, b::Number) = InfiniteSequence(rsub!(sequence(a), b), finite_error(a), tail_error(a), total_error(a), banachspace(a))
-rsub!(b::Number, a::InfiniteSequence{<:SequenceSpace}) = InfiniteSequence(lsub!(b, sequence(a)), finite_error(a), tail_error(a), total_error(a), banachspace(a))
+rsub!(a::InfiniteSequence{<:SequenceSpace}, b::Number) = _infinite_sequence(rsub!(sequence(a), b), finite_error(a), tail_error(a), total_error(a), banachspace(a))
+rsub!(b::Number, a::InfiniteSequence{<:SequenceSpace}) = _infinite_sequence(lsub!(b, sequence(a)), finite_error(a), tail_error(a), total_error(a), banachspace(a))
 
 function _radd!(a::Sequence{<:SequenceSpace}, b::Number)
     space_a = space(a)

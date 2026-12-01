@@ -208,7 +208,7 @@
         X² = Ell1((GeometricWeight(2.0), GeometricWeight(2.0)))
 
         # Taylor: finite max_{α≤k≤N} k!/(k-α)! ν⁻ᵏ, tail sup_{k>N}, total sup_{k≥α}
-        Dc = differentiate(InfiniteSequence(Sequence(Taylor(2), [1.0, 1.0, 1.0]), 1.0, 1.0, 2.0, X))
+        Dc = differentiate(InfiniteSequence(Sequence(Taylor(2), [1.0, 1.0, 1.0]), X; finite_error = 1.0, tail_error = 1.0, total_error = 2.0))
         @test finite_error(Dc) == 0.5
         @test tail_error(Dc) == 0.375
         @test total_error(Dc) == min(0.5 + 0.375, 0.5 * 2.0)
@@ -234,12 +234,12 @@
         @test finite(Ell1(GeometricWeight(1.5)), Fourier(100, 1.0), 10) ≈ maximum(float(j)^10 / 1.5^j for j ∈ 1:100) rtol=1e-12
         @test tail(X, Fourier(10000, 1.0), 5) == 10001.0^5 / 2.0^10001
         @test total(Ell1(GeometricWeight(1.02)), Fourier(3, 1.0), 8) ≈ maximum(float(j)^8 / 1.02^j for j ∈ 1:5000) rtol=1e-12
-        D²f = differentiate(InfiniteSequence(Sequence(Fourier(3, 1.0), [0, 0, 0.5im, 0, -0.5im, 0, 0]), 0.5, 0.3, 0.9, X), 2)
+        D²f = differentiate(InfiniteSequence(Sequence(Fourier(3, 1.0), [0, 0, 0.5im, 0, -0.5im, 0, 0]), X; finite_error = 0.5, tail_error = 0.3, total_error = 0.9), 2)
         @test sequence(D²f) == differentiate(Sequence(Fourier(3, 1.0), [0, 0, 0.5im, 0, -0.5im, 0, 0]), 2)
         @test finite_error(D²f) == 1.125 * 0.5 # 3²/2³
         @test tail_error(D²f) == 1.0 * 0.3     # 4²/2⁴
 
-        f = InfiniteSequence(Sequence(Fourier(3, 1.0), [0, 0, 0.5im, 0, -0.5im, 0, 0]), 0.5, 0.3, 0.9, X)
+        f = InfiniteSequence(Sequence(Fourier(3, 1.0), [0, 0, 0.5im, 0, -0.5im, 0, 0]), X; finite_error = 0.5, tail_error = 0.3, total_error = 0.9)
         Df = differentiate(f)
         @test sequence(Df) == differentiate(sequence(f))
         @test finite_error(Df) == 0.5 * 0.5
@@ -256,7 +256,7 @@
         @test finite(X², s², (1, 1)) == 0.5 * 0.5
         @test tail(X², s², (1, 1)) == 0.375 * 0.5
         @test total(X², s², (1, 1)) == 0.5 * 0.5
-        Da² = differentiate(InfiniteSequence(Sequence(s², ones(9)), 0.0, 1.0, 1.0, X²), (1, 1))
+        Da² = differentiate(InfiniteSequence(Sequence(s², ones(9)), X²; finite_error = 0.0, tail_error = 1.0, total_error = 1.0), (1, 1))
         @test tail_error(Da²) == 0.375 * 0.5
         @test sequence(Da²) == Sequence(Taylor(1) ⊗ Taylor(1), [1.0, 2.0, 2.0, 4.0])
 
@@ -276,7 +276,7 @@
             # at N = 0 the head is the row 0, reached exactly by the odd columns
             @test all(RadiiPolynomial._cheb_b(0, j) == isodd(j) for j ∈ 1:40)
 
-            a = InfiniteSequence(Sequence(Chebyshev(3), [1.0, 0.5, 0.2, 0.05]), 0.5, 0.25, 0.75, X)
+            a = InfiniteSequence(Sequence(Chebyshev(3), [1.0, 0.5, 0.2, 0.05]), X; finite_error = 0.5, tail_error = 0.25, total_error = 0.75)
             _calculus_test_triangular(differentiate(a), factors, X, Chebyshev(3))
             @test banachspace(differentiate(a)) == Ell1()
 

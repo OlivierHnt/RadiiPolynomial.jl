@@ -247,7 +247,7 @@
 
             # on Chebyshev, the condition at -1 gives the factors of the integral from -1: finite and
             # total 1 + ν, cross 1/(2ν(j-1)) + 1/(νʲ(j²-1)) at j = N+1
-            a = InfiniteSequence(Sequence(Chebyshev(3), [1.0, 0.5, 0.2, 0.05]), 0.5, 0.25, 0.75, X)
+            a = InfiniteSequence(Sequence(Chebyshev(3), [1.0, 0.5, 0.2, 0.05]), X; finite_error = 0.5, tail_error = 0.25, total_error = 0.75)
             r₀, r = integrate(a), integrate(a, Evaluation(-1.0))
             @test sequence(r) == integrate(sequence(a), Evaluation(-1.0))
             @test finite_error(r) ≈ (1 + 2.0) * 0.5 + (1 / (2 * 2.0 * 3) + 1 / (2.0^4 * 15)) * 0.25
@@ -300,7 +300,7 @@
                 @test tot ≤ κo(X², s, ℰ) * (1 + 1e-12)
             end
             Y² = Ell1((GeometricWeight(2.0), GeometricWeight(2.0)))
-            c = InfiniteSequence(Sequence(Taylor(2) ⊗ Taylor(2), ones(9)), 0.5, 0.25, 0.75, Y²)
+            c = InfiniteSequence(Sequence(Taylor(2) ⊗ Taylor(2), ones(9)), Y²; finite_error = 0.5, tail_error = 0.25, total_error = 0.75)
             t = integrate(c, (Evaluation(0.5), E₀))
             @test finite_error(t) == (2.0 + 0.5) * 2.0 * 0.5 + 0.5 * 0.25^3 / 4 * 2.0 * 0.25
             @test total_error(t) == min(finite_error(t) + tail_error(t), (2.0 + 0.5) * 2.0 * 0.75)
@@ -354,7 +354,7 @@
         X² = Ell1((GeometricWeight(2.0), GeometricWeight(2.0)))
 
         # Taylor: finite and total ν, tail ν/(N+2)
-        ∫a = integrate(InfiniteSequence(Sequence(Taylor(2), [1.0, 1.0, 1.0]), 0.5, 0.25, 0.75, X))
+        ∫a = integrate(InfiniteSequence(Sequence(Taylor(2), [1.0, 1.0, 1.0]), X; finite_error = 0.5, tail_error = 0.25, total_error = 0.75))
         @test finite_error(∫a) == 2.0 * 0.5
         @test tail_error(∫a) == 0.5 * 0.25
         @test total_error(∫a) == min(2.0 * 0.5 + 0.5 * 0.25, 2.0 * 0.75)
@@ -370,7 +370,7 @@
         end
 
         # no integration, no error
-        d = InfiniteSequence(Sequence(Taylor(2), [1.0, 1.0, 1.0]), 0.5, 0.25, 0.75, X)
+        d = InfiniteSequence(Sequence(Taylor(2), [1.0, 1.0, 1.0]), X; finite_error = 0.5, tail_error = 0.25, total_error = 0.75)
         ∫⁰d = integrate(d, nothing)
         @test sequence(∫⁰d) == sequence(d)
         @test (finite_error(∫⁰d), tail_error(∫⁰d), total_error(∫⁰d)) == (0.5, 0.25, 0.75)
@@ -379,13 +379,13 @@
         s² = Taylor(2) ⊗ Taylor(2)
         @test finite(X², s², (E₀, E₀)) == total(X², s², (E₀, E₀)) == 2.0 * 2.0
         @test tail(X², s², (E₀, E₀)) == 0.5 * 2.0
-        @test tail_error(integrate(InfiniteSequence(Sequence(s², ones(9)), 0.0, 1.0, 1.0, X²), (E₀, E₀))) == 1.0
+        @test tail_error(integrate(InfiniteSequence(Sequence(s², ones(9)), X²; finite_error = 0.0, tail_error = 1.0, total_error = 1.0), (E₀, E₀))) == 1.0
         # along one dimension only
         @test finite(X², s², (E₀, nothing)) == total(X², s², (E₀, nothing)) == 2.0
-        @test finite_error(integrate(InfiniteSequence(Sequence(s², ones(9)), 0.5, 0.0, 0.5, X²), (E₀, nothing))) == 2.0 * 0.5
+        @test finite_error(integrate(InfiniteSequence(Sequence(s², ones(9)), X²; finite_error = 0.5, tail_error = 0.0, total_error = 0.5), (E₀, nothing))) == 2.0 * 0.5
 
         # Fourier: finite 1/ω (0 when N = 0), tail 1/(ω(N+1)), total 1/ω
-        f = InfiniteSequence(Sequence(Fourier(3, 0.5), [0, 0, 0.5im, 0, -0.5im, 0, 0]), 0.25, 1.0, 1.25, X)
+        f = InfiniteSequence(Sequence(Fourier(3, 0.5), [0, 0, 0.5im, 0, -0.5im, 0, 0]), X; finite_error = 0.25, tail_error = 1.0, total_error = 1.25)
         ∫f = integrate(f)
         @test sequence(∫f) == integrate(sequence(f))
         @test finite_error(∫f) == 2.0 * 0.25
@@ -408,7 +408,7 @@
                 @test finite(Xν, Chebyshev(N), E₀) == total(Xν, Chebyshev(N), E₀) == ν
             end
 
-            a = InfiniteSequence(Sequence(Chebyshev(3), [1.0, 0.5, 0.2, 0.05]), 0.5, 0.25, 0.75, X)
+            a = InfiniteSequence(Sequence(Chebyshev(3), [1.0, 0.5, 0.2, 0.05]), X; finite_error = 0.5, tail_error = 0.25, total_error = 0.75)
             _calculus_test_triangular(integrate(a), factors, X, Chebyshev(3), E₀)
             @test banachspace(integrate(a)) == X
 

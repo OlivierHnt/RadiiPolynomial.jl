@@ -6,7 +6,7 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
     a = Sequence(𝒯, [1.0, 2.0, 1.0])
 
     @testset "construction" begin
-        ia = InfiniteSequence(a, 0.0, 0.1, 0.1, Ell1())
+        ia = InfiniteSequence(a, Ell1(); finite_error = 0.0, tail_error = 0.1, total_error = 0.1)
         @test sequence(ia) === a
         @test sequence_norm(ia) == 4.0
         @test _infseq_errors(ia) == (0.0, 0.1, 0.1)
@@ -22,36 +22,41 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
         @test _infseq_errors(InfiniteSequence(a, Ell1(); total_error = 0.5)) == (0.5, 0.5, 0.5)
 
         @test InfiniteSequence(𝒯, [1.0, 2.0, 1.0], Ell1()) == InfiniteSequence(a, Ell1())
-        i_g = InfiniteSequence(𝒯, [1.0, 2.0, 1.0], 0.0, 0.1, 0.1, Ell1())
+        i_g = InfiniteSequence(𝒯, [1.0, 2.0, 1.0], Ell1(); finite_error = 0.0, tail_error = 0.1, total_error = 0.1)
         @test sequence_norm(i_g) == 4.0 && total_error(i_g) == 0.1
 
         # the total error is min(finite + tail, total), and it caps the parts
-        @test _infseq_errors(InfiniteSequence(a, 0.1, 0.2, 0.0, Ell1())) == (0.0, 0.0, 0.0)
-        @test _infseq_errors(InfiniteSequence(a, 0.1, 0.2, 0.15, Ell1())) == (0.1, 0.15, 0.15)
-        @test _infseq_errors(InfiniteSequence(a, 0.3, 0.2, 0.15, Ell1())) == (0.15, 0.15, 0.15)
-        @test _infseq_errors(InfiniteSequence(a, 0.1, 0.2, 0.5, Ell1())) == (0.1, 0.2, 0.1 + 0.2)
+        @test _infseq_errors(InfiniteSequence(a, Ell1(); finite_error = 0.1, tail_error = 0.2, total_error = 0.0)) == (0.0, 0.0, 0.0)
+        @test _infseq_errors(InfiniteSequence(a, Ell1(); finite_error = 0.1, tail_error = 0.2, total_error = 0.15)) == (0.1, 0.15, 0.15)
+        @test _infseq_errors(InfiniteSequence(a, Ell1(); finite_error = 0.3, tail_error = 0.2, total_error = 0.15)) == (0.15, 0.15, 0.15)
+        @test _infseq_errors(InfiniteSequence(a, Ell1(); finite_error = 0.1, tail_error = 0.2, total_error = 0.5)) == (0.1, 0.2, 0.1 + 0.2)
 
         # a plain Sequence is its own finite part and carries no error
         @test sequence(a) === a
         @test _infseq_errors(a) == (0.0, 0.0, 0.0)
 
-        for errors ∈ ((-0.1, 0.0, 0.0), (0.0, -0.1, 0.0), (0.0, 0.0, -0.1))
-            @test_throws ArgumentError InfiniteSequence(a, errors..., Ell1())
+        for (fe, te, tote) ∈ ((-0.1, 0.0, 0.0), (0.0, -0.1, 0.0), (0.0, 0.0, -0.1))
+            @test_throws ArgumentError InfiniteSequence(a, Ell1(); finite_error = fe, tail_error = te, total_error = tote)
         end
 
-        @test_throws ArgumentError InfiniteSequence(a, 0.0, 0.0, 0.0, NormedCartesianSpace(Ell1(), Ell1()))
+        # the errors are only given as keywords
+        @test_throws MethodError InfiniteSequence(a, 0.0, 0.1, 0.1, Ell1())
+        @test_throws MethodError InfiniteSequence(Taylor(2), [1.0, 2.0, 1.0], 0.0, 0.1, 0.1, Ell1())
+        @test _infseq_errors(InfiniteSequence(Taylor(2), [1.0, 2.0, 1.0], Ell1(); tail_error = 0.1)) == (0.0, 0.1, 0.1)
+
+        @test_throws ArgumentError InfiniteSequence(a, NormedCartesianSpace(Ell1(), Ell1()); finite_error = 0.0, tail_error = 0.0, total_error = 0.0)
 
         # a tensor space needs one weight per factor
         d = Sequence(Taylor(1) ⊗ Fourier(1, 1.0), zeros(6))
         w = (GeometricWeight(1.0), GeometricWeight(1.0))
-        @test_throws ArgumentError InfiniteSequence(d, 0.0, 0.0, 0.0, Ell1((GeometricWeight(1.0),)))
-        @test InfiniteSequence(d, 0.0, 0.0, 0.0, Ell1(w)) isa InfiniteSequence
+        @test_throws ArgumentError InfiniteSequence(d, Ell1((GeometricWeight(1.0),)); finite_error = 0.0, tail_error = 0.0, total_error = 0.0)
+        @test InfiniteSequence(d, Ell1(w); finite_error = 0.0, tail_error = 0.0, total_error = 0.0) isa InfiniteSequence
         # the only single weights are the identity weight, and the Bessel weight on Fourier spaces
-        @test InfiniteSequence(d, 0.0, 0.0, 0.0, Ell1()) isa InfiniteSequence
-        @test_throws ArgumentError InfiniteSequence(d, 0.0, 0.0, 0.0, Ell1(GeometricWeight(1.0)))
-        @test_throws ArgumentError InfiniteSequence(d, 0.0, 0.0, 0.0, Ell1(BesselWeight(1.0)))
-        @test InfiniteSequence(Sequence(Fourier(1, 1.0) ⊗ Fourier(1, 1.0), zeros(9)), 0.0, 0.0, 0.0, Ell1(BesselWeight(1.0))) isa InfiniteSequence
-        @test_throws ArgumentError InfiniteSequence(Sequence(evensym(Fourier(1, 1.0)) ⊗ Fourier(1, 1.0), zeros(6)), 0.0, 0.0, 0.0, Ell1(GeometricWeight(1.0)))
+        @test InfiniteSequence(d, Ell1(); finite_error = 0.0, tail_error = 0.0, total_error = 0.0) isa InfiniteSequence
+        @test_throws ArgumentError InfiniteSequence(d, Ell1(GeometricWeight(1.0)); finite_error = 0.0, tail_error = 0.0, total_error = 0.0)
+        @test_throws ArgumentError InfiniteSequence(d, Ell1(BesselWeight(1.0)); finite_error = 0.0, tail_error = 0.0, total_error = 0.0)
+        @test InfiniteSequence(Sequence(Fourier(1, 1.0) ⊗ Fourier(1, 1.0), zeros(9)), Ell1(BesselWeight(1.0)); finite_error = 0.0, tail_error = 0.0, total_error = 0.0) isa InfiniteSequence
+        @test_throws ArgumentError InfiniteSequence(Sequence(evensym(Fourier(1, 1.0)) ⊗ Fourier(1, 1.0), zeros(6)), Ell1(GeometricWeight(1.0)); finite_error = 0.0, tail_error = 0.0, total_error = 0.0)
 
         @testset "only ℓ¹ norms are accepted, ℓ² and ℓ^∞ not being Banach algebras" begin
             # the error of a product is bounded by ‖a‖ ‖b‖ in the norm the sequences carry
@@ -61,24 +66,24 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
             @test norm(b*b, EllInf()) > norm(b, EllInf())^2
 
             for X ∈ (Ell2, EllInf)
-                @test_throws ArgumentError InfiniteSequence(a, 0.0, 0.0, 0.0, X())
-                @test_throws ArgumentError InfiniteSequence(d, 0.0, 0.0, 0.0, X(w))
+                @test_throws ArgumentError InfiniteSequence(a, X(); finite_error = 0.0, tail_error = 0.0, total_error = 0.0)
+                @test_throws ArgumentError InfiniteSequence(d, X(w); finite_error = 0.0, tail_error = 0.0, total_error = 0.0)
             end
         end
     end
 
     @testset "==" begin
-        ia = InfiniteSequence(a, 0.0, 0.0, 0.0, Ell1())
-        @test ia == InfiniteSequence(a, 0.0, 0.0, 0.0, Ell1())
+        ia = InfiniteSequence(a, Ell1(); finite_error = 0.0, tail_error = 0.0, total_error = 0.0)
+        @test ia == InfiniteSequence(a, Ell1(); finite_error = 0.0, tail_error = 0.0, total_error = 0.0)
 
         # two sequences are equal only when both carry no error
-        ic = InfiniteSequence(a, 0.0, 0.1, 0.1, Ell1())
+        ic = InfiniteSequence(a, Ell1(); finite_error = 0.0, tail_error = 0.1, total_error = 0.1)
         @test !(ic == ic)
         @test !(ia == ic)
     end
 
     @testset "zero, one, copy" begin
-        ia = InfiniteSequence(a, 0.0, 0.1, 0.1, Ell1())
+        ia = InfiniteSequence(a, Ell1(); finite_error = 0.0, tail_error = 0.1, total_error = 0.1)
         z = zero(ia)
         @test sequence(z) == zeros(𝒯)
         @test _infseq_errors(z) == (0.0, 0.0, 0.0)
@@ -97,12 +102,12 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
     end
 
     @testset "float, complex, real, imag, conj, conj!" begin
-        fia = float(InfiniteSequence(a, 0.0, 0.1, 0.1, Ell1()))
+        fia = float(InfiniteSequence(a, Ell1(); finite_error = 0.0, tail_error = 0.1, total_error = 0.1))
         @test sequence(fia) == a
         @test _infseq_errors(fia) == (0.0, 0.1, 0.1)
 
         z = Sequence(𝒯, [1 + 1im, 2 - 1im, 1 + 0im])
-        iz = InfiniteSequence(z, 0.0, 0.1, 0.1, Ell1())
+        iz = InfiniteSequence(z, Ell1(); finite_error = 0.0, tail_error = 0.1, total_error = 0.1)
         @test sequence(complex(iz)) == z
         for f ∈ (real, imag, conj)
             @test sequence(f(iz)) == f(z)
@@ -112,7 +117,7 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
     end
 
     @testset "interval" begin
-        ia = InfiniteSequence(a, 0.1, 0.2, 0.25, Ell1(GeometricWeight(2.0)))
+        ia = InfiniteSequence(a, Ell1(GeometricWeight(2.0)); finite_error = 0.1, tail_error = 0.2, total_error = 0.25)
         iia = interval(ia)
         @test eltype(iia) == Interval{Float64}
         @test all(isequal_interval.(coefficients(iia), interval.([1.0, 2.0, 1.0])))
@@ -127,7 +132,7 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
         @test in_interval(0.1, finite_error(ib))
         @test in_interval(sequence_norm(ia), sequence_norm(ib))
 
-        ic = interval(InfiniteSequence(Fourier(1, 1.0), [0.5, 0.0, 0.5], 0.0, 0.1, 0.1, Ell1()))
+        ic = interval(InfiniteSequence(Fourier(1, 1.0), [0.5, 0.0, 0.5], Ell1(); finite_error = 0.0, tail_error = 0.1, total_error = 0.1))
         @test space(ic) == Fourier(1, interval(1.0))
 
         @test isequal_interval(sequence_norm(interval(iia)), sequence_norm(iia))
@@ -136,7 +141,7 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
     @testset "permutedims" begin
         s = Taylor(1) ⊗ Fourier(1, 1.0)
         d = Sequence(s, collect(1.0:6.0))
-        id_ = InfiniteSequence(d, 0.0, 0.05, 0.05, Ell1((GeometricWeight(1.0), GeometricWeight(1.0))))
+        id_ = InfiniteSequence(d, Ell1((GeometricWeight(1.0), GeometricWeight(1.0))); finite_error = 0.0, tail_error = 0.05, total_error = 0.05)
         idp = permutedims(id_, [2, 1])
         @test space(idp) == Fourier(1, 1.0) ⊗ Taylor(1)
         @test sequence(idp) == permutedims(d, [2, 1])
@@ -146,7 +151,7 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
 
     @testset "norm" begin
         # the norm of the finite part plus the total error, in the Banach space the sequence carries
-        ia = InfiniteSequence(a, 0.0, 0.1, 0.1, Ell1())
+        ia = InfiniteSequence(a, Ell1(); finite_error = 0.0, tail_error = 0.1, total_error = 0.1)
         @test norm(a, Ell1()) == 4.0
         @test norm(ia) == norm(ia, banachspace(ia)) == 4.1
         @test norm(ia, Ell1(GeometricWeight(1.0))) == 4.1
@@ -173,7 +178,7 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
     @testset "getindex, view, iterate" begin
         X = Ell1(GeometricWeight(interval(2.0)))
         c = Sequence(𝒯, interval.([1.0, 2.0, 3.0]))
-        ia = InfiniteSequence(c, interval(0.5), interval(0.1), interval(0.6), X)
+        ia = InfiniteSequence(c, X; finite_error = interval(0.5), tail_error = interval(0.1), total_error = interval(0.6))
 
         # a coefficient carries the finite error over its weight: 0.5 / 2ᵏ
         enclosures = [interval(0.5, 1.5), interval(1.75, 2.25), interval(2.875, 3.125)]
@@ -198,7 +203,7 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
         @test isequal_interval(ic[1], interval(1.75, 2.25))
 
         # floating-point coefficients cannot enclose an error
-        i_f = InfiniteSequence(a, 0.5, 0.1, 0.6, Ell1())
+        i_f = InfiniteSequence(a, Ell1(); finite_error = 0.5, tail_error = 0.1, total_error = 0.6)
         @test i_f[1] == 2.0
 
         s = 𝒯 ⊗ Fourier(1, 1.0)

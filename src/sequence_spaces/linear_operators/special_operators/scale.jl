@@ -207,7 +207,7 @@ end
 function scale(a::InfiniteSequence, γ::Union{Number,Tuple{Vararg{Number}}})
     c = scale(sequence(a), γ)
     X = Ell1(_scale_weight(weight(banachspace(a)), space(a), γ))
-    return InfiniteSequence(c, finite_error(a), tail_error(a), total_error(a), X)
+    return _infinite_sequence(c, finite_error(a), tail_error(a), total_error(a), X)
 end
 
 _scale_weight(w::NTuple{N,Weight}, s::TensorSpace{<:NTuple{N,BaseSpace}}, γ::NTuple{N,Number}) where {N} =

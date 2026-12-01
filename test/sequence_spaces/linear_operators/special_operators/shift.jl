@@ -135,14 +135,14 @@
 
     @testset "InfiniteSequence" begin
         X = Ell1(GeometricWeight(2.0))
-        a = InfiniteSequence(Sequence(Fourier(2, 1.0), ComplexF64[1, 2, 3, 2, 1]), 0.1, 0.2, 0.3, X)
+        a = InfiniteSequence(Sequence(Fourier(2, 1.0), ComplexF64[1, 2, 3, 2, 1]), X; finite_error = 0.1, tail_error = 0.2, total_error = 0.3)
         b = shift(a, 1//3)
         @test sequence(b) == shift(sequence(a), 1//3)
         @test (finite_error(b), tail_error(b), total_error(b)) == (0.1, 0.2, 0.3)
         @test banachspace(b) == X # the shift is an isometry
         @test norm(sequence(b), X) ≈ norm(sequence(a), X)
         @test sequence(Shift(1//3) * a) == sequence(b)
-        m = InfiniteSequence(Sequence(Fourier(1, 1.0) ⊗ Chebyshev(1), ComplexF64[1, 2, 3, 4, 5, 6]), 0.1, 0.2, 0.3, Ell1((GeometricWeight(2.0), GeometricWeight(1.5))))
+        m = InfiniteSequence(Sequence(Fourier(1, 1.0) ⊗ Chebyshev(1), ComplexF64[1, 2, 3, 4, 5, 6]), Ell1((GeometricWeight(2.0), GeometricWeight(1.5))); finite_error = 0.1, tail_error = 0.2, total_error = 0.3)
         bm = shift(m, (0.25, 0))
         @test sequence(bm) == shift(sequence(m), (0.25, 0))
         @test banachspace(bm) == banachspace(m)

@@ -251,7 +251,7 @@ end
 
     @testset "InfiniteSequence: the point must lie in the domain of convergence" begin
         ν₂, ν₁ = Ell1(GeometricWeight(2.0)), Ell1()
-        exact_error(a, X) = InfiniteSequence(a, 0.0, 0.0, 0.0, X)
+        exact_error(a, X) = InfiniteSequence(a, X; finite_error = 0.0, tail_error = 0.0, total_error = 0.0)
         𝒯, ℱ, 𝒞 = Sequence(Taylor(2), [1.0, 1.0, 1.0]), Sequence(Fourier(1, 1.0), ComplexF64[0.5, 1.0, 0.5]), Sequence(Chebyshev(2), [1.0, 1.0, 1.0])
         encloses(v) = y -> in_interval(v, y)
         # Taylor: disk of radius ν. Fourier: strip |ω Im(x)| ≤ log(ν). Chebyshev: Bernstein ellipse of

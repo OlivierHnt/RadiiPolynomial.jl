@@ -103,6 +103,14 @@ opnorm(A::LinearOperator, X::BanachSpace) = opnorm(A, X, X)
 
 opnorm(ℳ::Multiplication, X::BanachSpace) = norm(sequence(ℳ), X)
 
+"""
+    opnorm(A::ComposedOperator, X::BanachSpace)
+
+Compute an upper bound of the operator norm of `A` on `X`, namely
+`opnorm(A.outer, X) * opnorm(A.inner, X)`.
+"""
+opnorm(A::ComposedOperator, X::BanachSpace) = opnorm(A.outer, X) * opnorm(A.inner, X)
+
 #
 
 """

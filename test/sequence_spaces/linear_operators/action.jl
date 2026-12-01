@@ -152,6 +152,12 @@
         @test sup(norm(interval(x - a), X)) ≤ 0.125
         @test in_interval((ℓ * x)[1], v)
 
+        # composition: upper bound of the norm
+        g = Sequence(Fourier(1, 1.0), interval.(complex.([0.5, 1.0, 0.5])))
+        C = ComposedOperator(iξ', Multiplication(g))
+        @test isequal_interval(opnorm(C, X), opnorm(iξ', X) * norm(g, X))
+        @test in_interval((ℓ * (mid.(g) * x))[1], (C * ia)[1])
+        @test_throws MethodError opnorm(ComposedOperator(iξ', Derivative(1)), X)
     end
 
 end

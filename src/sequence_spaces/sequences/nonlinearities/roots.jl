@@ -54,7 +54,7 @@ function Base.:/(a::InfiniteSequence, b::InfiniteSequence)
     b_mid = _mid_coefficients(sequence(b))
     x̄ = _mid_coefficients(sequence(a)) / b_mid
     A = inv(b_mid)
-    return _newton_root(x̄, A, a, b, 1, banachspace(a) ∩ banachspace(b), promote_type(eltype(a), eltype(b)))
+    return _newton_root(x̄, A, a, b, 1, banachspace(a) ∪ banachspace(b), promote_type(eltype(a), eltype(b)))
 end
 Base.:/(a::Number, b::InfiniteSequence) = lmul!(a, inv(b))
 

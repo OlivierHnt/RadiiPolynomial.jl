@@ -166,17 +166,33 @@
         @test !(Ell2() == EllInf())
     end
 
-    @testset "intersect" begin
-        # intersect keeps the weaker (smaller) weight, the space where both elements live
-        @test intersect(Ell1(GeometricWeight(2.0)), Ell1(GeometricWeight(3.0))) == Ell1(GeometricWeight(2.0))
-        @test intersect(Ell1(GeometricWeight(2.0)), Ell1()) == Ell1()
-        @test intersect(Ell2(BesselWeight(1.0)), Ell2(BesselWeight(2.0))) == Ell2(BesselWeight(1.0))
-        @test intersect(EllInf(AlgebraicWeight(1.0)), EllInf(AlgebraicWeight(2.5))) == EllInf(AlgebraicWeight(1.0))
-        @test intersect(Ell1(GeometricWeight(2.0), AlgebraicWeight(1.0)), Ell1(GeometricWeight(3.0), AlgebraicWeight(0.5))) ==
+    @testset "union, intersect" begin
+        # as sets: union keeps the smaller weight, the smallest space where both elements live
+        @test union(Ell1(GeometricWeight(2.0)), Ell1(GeometricWeight(3.0))) == Ell1(GeometricWeight(2.0))
+        @test union(Ell1(GeometricWeight(2.0)), Ell1()) == Ell1()
+        @test union(Ell2(BesselWeight(1.0)), Ell2(BesselWeight(2.0))) == Ell2(BesselWeight(1.0))
+        @test union(EllInf(AlgebraicWeight(1.0)), EllInf(AlgebraicWeight(2.5))) == EllInf(AlgebraicWeight(1.0))
+        @test union(Ell1(GeometricWeight(2.0), AlgebraicWeight(1.0)), Ell1(GeometricWeight(3.0), AlgebraicWeight(0.5))) ==
             Ell1(GeometricWeight(2.0), AlgebraicWeight(0.5))
+        @test_throws MethodError union(Ell1(), Ell2())
+        @test_throws MethodError union(Ell2(), EllInf())
+        @test_throws MethodError union(Ell1(), NormedCartesianSpace(Ell1(), EllInf()))
+
+        # intersect keeps the larger weight, the elements of both
+        @test intersect(Ell1(GeometricWeight(2.0)), Ell1(GeometricWeight(3.0))) == Ell1(GeometricWeight(3.0))
+        @test intersect(Ell1(GeometricWeight(2.0)), Ell1()) == Ell1(GeometricWeight(2.0))
+        @test intersect(Ell2(BesselWeight(1.0)), Ell2(BesselWeight(2.0))) == Ell2(BesselWeight(2.0))
+        @test intersect(EllInf(AlgebraicWeight(1.0)), EllInf(AlgebraicWeight(2.5))) == EllInf(AlgebraicWeight(2.5))
+        @test intersect(Ell1(GeometricWeight(2.0), AlgebraicWeight(1.0)), Ell1(GeometricWeight(3.0), AlgebraicWeight(0.5))) ==
+            Ell1(GeometricWeight(3.0), AlgebraicWeight(1.0))
         @test_throws MethodError intersect(Ell1(), Ell2())
         @test_throws MethodError intersect(Ell2(), EllInf())
         @test_throws MethodError intersect(Ell1(), NormedCartesianSpace(Ell1(), EllInf()))
+
+        # a sequence of the smaller space lies in both, with a smaller norm in the larger
+        a = Sequence(Taylor(3), [1.0, 1.0, 1.0, 1.0])
+        X₂, X₃ = Ell1(GeometricWeight(2.0)), Ell1(GeometricWeight(3.0))
+        @test norm(a, X₂ ∪ X₃) ≤ norm(a, X₂) ≤ norm(a, X₂ ∩ X₃) && norm(a, X₂ ∪ X₃) ≤ norm(a, X₃) ≤ norm(a, X₂ ∩ X₃)
     end
 
     @testset "interval promotion of Banach spaces" begin

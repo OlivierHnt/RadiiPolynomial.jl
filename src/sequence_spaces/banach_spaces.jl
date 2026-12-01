@@ -9,6 +9,7 @@ Base.broadcastable(a::Weight) = Ref(a)
 
 Base.:(==)(w₁::Weight, w₂::Weight) = false
 Base.min(w₁::NTuple{N,Weight}, w₂::NTuple{N,Weight}) where {N} = map(min, w₁, w₂)
+Base.max(w₁::NTuple{N,Weight}, w₂::NTuple{N,Weight}) where {N} = map(max, w₁, w₂)
 
 Base.getindex(weight::Weight, (s, i)) = _getindex(weight, s, i)
 
@@ -33,6 +34,9 @@ Base.:(==)(::IdentityWeight, ::IdentityWeight) = true
 Base.min(::IdentityWeight, ::IdentityWeight) = IdentityWeight()
 Base.min(::IdentityWeight, ::Weight) = IdentityWeight()
 Base.min(::Weight, ::IdentityWeight) = IdentityWeight()
+Base.max(::IdentityWeight, ::IdentityWeight) = IdentityWeight()
+Base.max(::IdentityWeight, w::Weight) = w
+Base.max(w::Weight, ::IdentityWeight) = w
 
 _getindex(::IdentityWeight, ::BaseSpace, k) = exact(true)
 _getindex(::IdentityWeight, ::Chebyshev, k::Int) = exact(ifelse(k == 0, 1, 2))
@@ -80,6 +84,7 @@ rate(weight::GeometricWeight) = weight.rate
 
 Base.:(==)(w₁::GeometricWeight, w₂::GeometricWeight) = _safe_isequal(rate(w₁), rate(w₂))
 Base.min(w₁::GeometricWeight, w₂::GeometricWeight) = GeometricWeight(min(rate(w₁), rate(w₂)))
+Base.max(w₁::GeometricWeight, w₂::GeometricWeight) = GeometricWeight(max(rate(w₁), rate(w₂)))
 
 _getindex(weight::GeometricWeight, ::Taylor, i::Int) = rate(weight) ^ exact(i)
 _getindex(weight::GeometricWeight, ::Fourier, i::Int) = rate(weight) ^ exact(abs(i))
@@ -132,6 +137,7 @@ rate(weight::AlgebraicWeight) = weight.rate
 
 Base.:(==)(w₁::AlgebraicWeight, w₂::AlgebraicWeight) = _safe_isequal(rate(w₁), rate(w₂))
 Base.min(w₁::AlgebraicWeight, w₂::AlgebraicWeight) = AlgebraicWeight(min(rate(w₁), rate(w₂)))
+Base.max(w₁::AlgebraicWeight, w₂::AlgebraicWeight) = AlgebraicWeight(max(rate(w₁), rate(w₂)))
 
 _getindex(weight::AlgebraicWeight, ::Taylor, i::Int) = exact(1 + i) ^ rate(weight)
 _getindex(weight::AlgebraicWeight, ::Fourier, i::Int) = exact(1 + abs(i)) ^ rate(weight)
@@ -184,6 +190,7 @@ rate(weight::BesselWeight) = weight.rate
 
 Base.:(==)(w₁::BesselWeight, w₂::BesselWeight) = _safe_isequal(rate(w₁), rate(w₂))
 Base.min(w₁::BesselWeight, w₂::BesselWeight) = BesselWeight(min(rate(w₁), rate(w₂)))
+Base.max(w₁::BesselWeight, w₂::BesselWeight) = BesselWeight(max(rate(w₁), rate(w₂)))
 
 _getindex(weight::BesselWeight, ::TensorSpace{<:NTuple{N,Fourier}}, α::NTuple{N,Int}) where {N} =
     (one(rate(weight)) + mapreduce(abs2, +, α)) ^ rate(weight)
@@ -225,7 +232,9 @@ abstract type BanachSpace end
 Base.broadcastable(a::BanachSpace) = Ref(a)
 
 Base.:(==)(::BanachSpace, ::BanachSpace) = false
+# as sets: the intersection has the larger weight, the union (the smallest space containing both) the smaller one
 Base.intersect(s₁::BanachSpace, s₂::BanachSpace) = throw(MethodError(intersect, (s₁, s₂)))
+Base.union(s₁::BanachSpace, s₂::BanachSpace) = throw(MethodError(union, (s₁, s₂)))
 
 """
     Ell1{T<:Union{Weight,Tuple{Vararg{Weight}}}} <: BanachSpace
@@ -275,7 +284,8 @@ rate(X::Ell1{<:Weight}) = rate(weight(X))
 rate(X::Ell1{<:Tuple{Vararg{Weight}}}) = rate.(weight(X))
 
 Base.:(==)(X₁::Ell1, X₂::Ell1) = weight(X₁) == weight(X₂)
-Base.intersect(X₁::Ell1, X₂::Ell1) = Ell1(min(weight(X₁), weight(X₂)))
+Base.intersect(X₁::Ell1, X₂::Ell1) = Ell1(max(weight(X₁), weight(X₂)))
+Base.union(X₁::Ell1, X₂::Ell1) = Ell1(min(weight(X₁), weight(X₂)))
 
 IntervalArithmetic.interval(::Type{T}, X::Ell1{<:Weight}) where {T<:IntervalArithmetic.NumTypes} =
     Ell1(interval(T, weight(X)))
@@ -361,7 +371,8 @@ rate(X::Ell2{<:Weight}) = rate(weight(X))
 rate(X::Ell2{<:Tuple{Vararg{Weight}}}) = rate.(weight(X))
 
 Base.:(==)(X₁::Ell2, X₂::Ell2) = weight(X₁) == weight(X₂)
-Base.intersect(X₁::Ell2, X₂::Ell2) = Ell2(min(weight(X₁), weight(X₂)))
+Base.intersect(X₁::Ell2, X₂::Ell2) = Ell2(max(weight(X₁), weight(X₂)))
+Base.union(X₁::Ell2, X₂::Ell2) = Ell2(min(weight(X₁), weight(X₂)))
 
 IntervalArithmetic.interval(::Type{T}, X::Ell2{<:Weight}) where {T<:IntervalArithmetic.NumTypes} =
     Ell2(interval(T, weight(X)))
@@ -447,7 +458,8 @@ rate(X::EllInf{<:Weight}) = rate(weight(X))
 rate(X::EllInf{<:Tuple{Vararg{Weight}}}) = rate.(weight(X))
 
 Base.:(==)(X₁::EllInf, X₂::EllInf) = weight(X₁) == weight(X₂)
-Base.intersect(X₁::EllInf, X₂::EllInf) = EllInf(min(weight(X₁), weight(X₂)))
+Base.intersect(X₁::EllInf, X₂::EllInf) = EllInf(max(weight(X₁), weight(X₂)))
+Base.union(X₁::EllInf, X₂::EllInf) = EllInf(min(weight(X₁), weight(X₂)))
 
 IntervalArithmetic.interval(::Type{T}, X::EllInf{<:Weight}) where {T<:IntervalArithmetic.NumTypes} =
     EllInf(interval(T, weight(X)))

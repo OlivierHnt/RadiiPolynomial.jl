@@ -21,7 +21,7 @@ end
 
 # ‖a b‖ ≤ ‖a‖ ‖b‖ in the space fitted to the factors
 function BanachCeiling(a::Sequence, b::Sequence)
-    X = Ell1(weight(a)) ∩ Ell1(weight(b))
+    X = Ell1(weight(a)) ∪ Ell1(weight(b))
     return BanachCeiling(norm(a, X) * norm(b, X), X)
 end
 function BanachCeiling(a::Sequence, n::Integer)

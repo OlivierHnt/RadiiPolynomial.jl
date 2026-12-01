@@ -359,7 +359,7 @@ end
 function Base.:*(a::InfiniteSequence, b::InfiniteSequence)
     c = sequence(a) * sequence(b)
 
-    X = banachspace(a) ∩ banachspace(b)
+    X = banachspace(a) ∪ banachspace(b)
     cross_bound = norm(sequence(a), X) * total_error(b) +
                   norm(sequence(b), X) * total_error(a) +
                   total_error(a) * total_error(b)
@@ -378,7 +378,7 @@ end
 #
 #     @inbounds view(full_c, indices(space_c)) .= zero(eltype(full_c)) # keep the tail
 #
-#     X = banachspace(a) ∩ banachspace(b)
+#     X = banachspace(a) ∪ banachspace(b)
 #     cross_bound = norm(sequence(a), X) * total_error(b) +
 #                   norm(sequence(b), X) * total_error(a) +
 #                   total_error(a) * total_error(b)

@@ -93,7 +93,7 @@ for (f, f!, rf!, lf!, _f!, _rf!, _lf!) ∈ ((:(Base.:+), :add!, :radd!, :ladd!, 
             c = $f(sequence(a), sequence(b))
             fe_a, te_a = _errors_on(a, space(c))
             fe_b, te_b = _errors_on(b, space(c))
-            return _infinite_sequence(c, fe_a + fe_b, te_a + te_b, total_error(a) + total_error(b), banachspace(a) ∩ banachspace(b))
+            return _infinite_sequence(c, fe_a + fe_b, te_a + te_b, total_error(a) + total_error(b), banachspace(a) ∪ banachspace(b))
         end
         $f(a::InfiniteSequence, b::Sequence) = $f(a, InfiniteSequence(b, banachspace(a)))
         $f(a::Sequence, b::InfiniteSequence) = $f(InfiniteSequence(a, banachspace(b)), b)

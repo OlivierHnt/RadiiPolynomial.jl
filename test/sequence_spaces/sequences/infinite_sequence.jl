@@ -257,6 +257,10 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
         d = recenter(c, ℱ)
         @test sequence(d) == Sequence(ℱ, [4.0, 1.0, 4.0])
         @test _infseq_errors(d) == _infseq_errors(c)
+        # nothing is lost towards a weaker symmetry, whatever the width of the coefficients
+        ei = InfiniteSequence(Sequence(evensym(ℱ), [interval(1.0, 1.5), interval(4.0, 4.5)]), Ell1(); finite_error = interval(0.125), tail_error = interval(0.25))
+        @test all(isequal_interval.(_infseq_errors(recenter(ei, ℱ)), _infseq_errors(ei)))
+        @test all(isequal_interval.(coefficients(recenter(ei, ℱ)), [interval(4.0, 4.5), interval(1.0, 1.5), interval(4.0, 4.5)]))
         # symmetry and lower order
         c = recenter(bf, evensym(Fourier(0, 1.0)))
         @test sequence(c) == Sequence(evensym(Fourier(0, 1.0)), [1.0])

@@ -417,33 +417,29 @@ end
 function recenter(a::InfiniteSequence, space_dest::SequenceSpace)
     seq = sequence(a)
     X = banachspace(a)
-    c = project(seq, space_dest)
-    space_a = desymmetrize(space(a))
-    dspace_dest = desymmetrize(space_dest)
-    # part of `sequence(a)` lost by the projection, on and outside the indices of `space_dest`
-    lost = _lost_part(seq, c, space_a ∪ dspace_dest)
-    lost_tail = copy(lost)
-    coefficients(view(lost_tail, dspace_dest)) .= zero(eltype(lost_tail))
-    lost_finite = project(lost, dspace_dest)
-    #
+    space_a = space(a)
+    _iscompatible(space_a, space_dest) || return throw(ArgumentError("spaces must be compatible: a has space $space_a, the destination is $space_dest"))
+    # the order of `space_dest` with the symmetry of `a` (coefficients beyond it are in the tail)
+    space_b = oforder(space_a, order(space_dest))
+    b = project(seq, space_b)
+    dspace_a, dspace_b = desymmetrize(space_a), desymmetrize(space_b)
+    lost_tail = project(seq, dspace_a)
+    coefficients(view(lost_tail, dspace_a ∩ dspace_b)) .= zero(eltype(lost_tail))
     fe, te, tote = finite_error(a), tail_error(a), total_error(a)
     both = min(fe + te, tote)
-    new_finite = ifelse(issubset(dspace_dest, space_a), fe, both) + norm(lost_finite, X)
-    new_tail   = ifelse(issubset(space_a, dspace_dest), te, both) + norm(lost_tail, X)
-    new_total  = tote + norm(lost, X)
-    return _infinite_sequence(c, new_finite, new_tail, new_total, X)
+    new_finite = ifelse(issubset(dspace_b, dspace_a), fe, both)
+    new_tail   = ifelse(issubset(dspace_a, dspace_b), te, both) + norm(lost_tail, X)
+    new_total  = tote + norm(lost_tail, X)
+    c = project(b, space_dest)
+    # when `space_dest` has the symmetry of `a`, or a weaker one, the coefficients are copied
+    _has_weaker_symmetry(space_dest, space_b) && return _infinite_sequence(c, new_finite, new_tail, new_total, X)
+    # otherwise, the part of `b` without the symmetry of `space_dest` must be accounted for
+    dspace_dest = desymmetrize(space_dest)
+    lost_finite = norm(project(b, dspace_dest) - project(c, dspace_dest), X)
+    return _infinite_sequence(c, new_finite + lost_finite, new_tail, new_total + lost_finite, X)
 end
 
 recenter(a::Sequence, space_dest::SequenceSpace) = project(a, space_dest)
-
-# `a - c` on `s`; exactly zero where `c` has the coefficients of `a`
-function _lost_part(a::Sequence, c::Sequence, s::SequenceSpace)
-    lost = project(a, s) - project(c, s)
-    if _has_symmetry(space(c), space(a))
-        coefficients(view(lost, desymmetrize(space(c)) ∩ desymmetrize(space(a)))) .= zero(eltype(lost))
-    end
-    return lost
-end
 
 
 

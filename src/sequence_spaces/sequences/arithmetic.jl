@@ -140,16 +140,16 @@ function _add!(c::Sequence, a::Sequence, b::Sequence)
     elseif space_a == space_c
         coefficients(c) .= coefficients(a)
         @inbounds for α ∈ indices(space_c)
-            c[α] += getcoefficient(b, (space_c, α))
+            c[α] += getcoefficient(b, (space_c, α), eltype(c))
         end
     elseif space_b == space_c
         coefficients(c) .= coefficients(b)
         @inbounds for α ∈ indices(space_c)
-            c[α] += getcoefficient(a, (space_c, α))
+            c[α] += getcoefficient(a, (space_c, α), eltype(c))
         end
     else
         @inbounds for α ∈ indices(space_c)
-            c[α] = getcoefficient(a, (space_c, α)) + getcoefficient(b, (space_c, α))
+            c[α] = getcoefficient(a, (space_c, α), eltype(c)) + getcoefficient(b, (space_c, α), eltype(c))
         end
     end
     return c
@@ -164,17 +164,17 @@ function _sub!(c::Sequence, a::Sequence, b::Sequence)
     elseif space_a == space_c
         coefficients(c) .= coefficients(a)
         @inbounds for α ∈ indices(space_c)
-            c[α] -= getcoefficient(b, (space_c, α))
+            c[α] -= getcoefficient(b, (space_c, α), eltype(c))
         end
     elseif space_b == space_c
         coefficients(c) .= (-).(coefficients(b))
         @inbounds for α ∈ indices(space_c)
-            c[α] += getcoefficient(a, (space_c, α))
+            c[α] += getcoefficient(a, (space_c, α), eltype(c))
         end
     else
         coefficients(c) .= zero(eltype(c))
         @inbounds for α ∈ indices(space_c)
-            c[α] = getcoefficient(a, (space_c, α)) - getcoefficient(b, (space_c, α))
+            c[α] = getcoefficient(a, (space_c, α), eltype(c)) - getcoefficient(b, (space_c, α), eltype(c))
         end
     end
     return c
@@ -187,7 +187,7 @@ function _radd!(a::Sequence, b::Sequence)
         coefficients(a) .+= coefficients(b)
     else
         @inbounds for α ∈ indices(space_a)
-            a[α] += getcoefficient(b, (space_a, α))
+            a[α] += getcoefficient(b, (space_a, α), eltype(a))
         end
     end
     return a
@@ -202,7 +202,7 @@ function _rsub!(a::Sequence, b::Sequence)
         coefficients(a) .-= coefficients(b)
     else
         @inbounds for α ∈ indices(space_a)
-            a[α] -= getcoefficient(b, (space_a, α))
+            a[α] -= getcoefficient(b, (space_a, α), eltype(a))
         end
     end
     return a
@@ -217,7 +217,7 @@ function _lsub!(a::Sequence, b::Sequence)
     else
         B .= (-).(B)
         @inbounds for α ∈ indices(space_b)
-            b[α] += getcoefficient(a, (space_b, α))
+            b[α] += getcoefficient(a, (space_b, α), eltype(b))
         end
     end
     return b

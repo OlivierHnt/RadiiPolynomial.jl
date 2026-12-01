@@ -302,7 +302,7 @@ function _project!(C::LinearOperator, A::AbstractLinearOperator)
 end
 function _project!(C::LinearOperator, A::AbstractDiagonalOperator)
     dom, codom = domain(C), codomain(C)
-    _same_symmetry(dom, codom) || return throw(ArgumentError("a diagonal operator is only projected between spaces carrying the same symmetry"))
+    _has_symmetry(dom, codom) || return throw(ArgumentError("a diagonal operator is only projected between spaces carrying the same symmetry"))
     for i ∈ indices(dom ∩ codom)
         C[i,i] = getcoefficient(A, (codom, i), (dom, i), eltype(C))
     end

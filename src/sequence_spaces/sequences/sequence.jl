@@ -15,39 +15,8 @@ order(a::AbstractSequence, i::Int) = order(space(a), i)
 frequency(a::AbstractSequence) = frequency(space(a))
 frequency(a::AbstractSequence, i::Int) = frequency(space(a), i)
 
-# utilities
-
 Base.firstindex(a::AbstractSequence) = _firstindex(space(a))
-
 Base.lastindex(a::AbstractSequence) = _lastindex(space(a))
-
-Base.length(a::AbstractSequence) = length(coefficients(a))
-
-Base.size(a::AbstractSequence) = size(coefficients(a)) # necessary for broadcasting
-
-Base.iterate(a::AbstractSequence) = iterate(coefficients(a))
-Base.iterate(a::AbstractSequence, i) = iterate(coefficients(a), i)
-
-# getindex, view
-
-Base.@propagate_inbounds function Base.getindex(a::AbstractSequence, α)
-    space_a = space(a)
-    @boundscheck(_checkbounds_indices(α, space_a) || throw(BoundsError(indices(space_a), α)))
-    return getindex(coefficients(a), _findposition(α, space_a))
-end
-Base.@propagate_inbounds function Base.getindex(a::AbstractSequence, u::Union{AbstractVector,TensorIndices})
-    v = Vector{eltype(a)}(undef, length(u))
-    for (i, uᵢ) ∈ enumerate(u)
-        v[i] = a[uᵢ]
-    end
-    return v
-end
-
-Base.@propagate_inbounds function Base.view(a::AbstractSequence, α)
-    space_a = space(a)
-    @boundscheck(_checkbounds_indices(α, space_a) || throw(BoundsError(indices(space_a), α)))
-    return view(coefficients(a), _findposition(α, space_a))
-end
 
 #
 
@@ -114,6 +83,46 @@ coefficients(a::Sequence) = a.coefficients
 
 # to allow a[...] .= f.(...)
 Base.@propagate_inbounds Base.Broadcast.dotview(a::Sequence, α) = view(a, α)
+
+Base.length(a::Sequence) = length(coefficients(a))
+Base.size(a::Sequence) = size(coefficients(a)) # necessary for broadcasting
+Base.iterate(a::Sequence) = iterate(coefficients(a))
+Base.iterate(a::Sequence, i) = iterate(coefficients(a), i)
+
+# getindex
+
+Base.@propagate_inbounds function Base.getindex(a::AbstractSequence, α)
+    space_a = space(a)
+    @boundscheck(_checkbounds_indices(α, space_a) || throw(BoundsError(indices(space_a), α)))
+    return getindex(coefficients(a), _findposition(α, space_a))
+end
+Base.@propagate_inbounds function Base.getindex(a::AbstractSequence, u::Union{AbstractVector,TensorIndices})
+    v = Vector{eltype(a)}(undef, length(u))
+    for (i, uᵢ) ∈ enumerate(u)
+        v[i] = a[uᵢ]
+    end
+    return v
+end
+
+Base.@propagate_inbounds function Base.getindex(a::Sequence, α::VectorSpace)
+    space_a = space(a)
+    @boundscheck(_checkbounds_indices(α, space_a) || throw(BoundsError(space_a, α)))
+    return Sequence(α, getindex(coefficients(a), _findposition(α, space_a))) # project(a, α)
+end
+
+# view
+
+Base.@propagate_inbounds function Base.view(a::Sequence, α)
+    space_a = space(a)
+    @boundscheck(_checkbounds_indices(α, space_a) || throw(BoundsError(indices(space_a), α)))
+    return view(coefficients(a), _findposition(α, space_a))
+end
+
+Base.@propagate_inbounds function Base.view(a::Sequence, α::VectorSpace)
+    space_a = space(a)
+    @boundscheck(_checkbounds_indices(α, space_a) || throw(BoundsError(space_a, α)))
+    return Sequence(α, view(coefficients(a), _findposition(α, space_a)))
+end
 
 # utilities
 
@@ -206,20 +215,6 @@ Base.complex(::Type{Sequence{T,S}}) where {T<:VectorSpace,S<:AbstractVector} = S
 Base.permutedims(a::Sequence{<:TensorSpace}, σ::AbstractVector{<:Integer}) =
     Sequence(space(a)[σ], vec(permutedims(_no_alloc_reshape(coefficients(a), dimensions(space(a))), σ)))
 
-# getindex, view
-
-Base.@propagate_inbounds function Base.getindex(a::Sequence, α::VectorSpace)
-    space_a = space(a)
-    @boundscheck(_checkbounds_indices(α, space_a) || throw(BoundsError(space_a, α)))
-    return Sequence(α, getindex(coefficients(a), _findposition(α, space_a))) # project(a, α)
-end
-
-Base.@propagate_inbounds function Base.view(a::Sequence, α::VectorSpace)
-    space_a = space(a)
-    @boundscheck(_checkbounds_indices(α, space_a) || throw(BoundsError(space_a, α)))
-    return Sequence(α, view(coefficients(a), _findposition(α, space_a)))
-end
-
 # setindex!
 
 Base.@propagate_inbounds function Base.setindex!(a::Sequence, x, α)
@@ -250,43 +245,39 @@ end
 
 # assume compatibility
 
-getcoefficient(a::Sequence, (s, α)::Tuple{VectorSpace,Any}) =
-    _getcoefficient(a, α)
+getcoefficient(a::Sequence, (s, α)::Tuple{VectorSpace,Any}) = getcoefficient(a, (s, α), eltype(a))
 
-function getcoefficient(a::Sequence{<:SymmetricSpace}, (s, α)::Tuple{SymmetricSpace,Any})
-    symmetry(space(a)) == symmetry(s) && return _getcoefficient(a, α)
-    issubset(symmetry(s), symmetry(space(a))) && return _desym_getcoefficient(a, α)
-    return _sym_getcoefficient(a, s, α)
+function getcoefficient(a::Sequence, (s, α)::Tuple{VectorSpace,Any}, ::Type{T}) where {T}
+    _has_symmetry(s, space(a)) && return _getcoefficient(a, α)
+    _has_weaker_symmetry(s, space(a)) && return _desym_getcoefficient(a, α, T)
+    return _sym_getcoefficient(a, s, α, T)
 end
-getcoefficient(a::Sequence{<:SymmetricSpace}, (s, α)::Tuple{NoSymSpace,Any}) =
-    _desym_getcoefficient(a, α)
-getcoefficient(a::Sequence{<:NoSymSpace}, (s, α)::Tuple{SymmetricSpace,Any}) =
-    _sym_getcoefficient(a, s, α)
 
 function _getcoefficient(a::Sequence, α)
     _checkbounds_indices(α, space(a)) || return zero(eltype(a))
     return @inbounds a[α]
 end
 
-function _desym_getcoefficient(a::Sequence{<:SymmetricSpace}, α)
-    CoefType = complex(eltype(a))
+# `a_k = e^{iπθ_k} a_{rep k}`, zero outside the truncation
+function _desym_getcoefficient(a::Sequence, α, ::Type{T}) where {T}
+    CoefType = complex(T)
     _checkbounds_indices(α, desymmetrize(space(a))) || return zero(CoefType)
     q, θ = _unsafe_rep_pos_cocycle(space(a), α)
     q == 0 && return zero(CoefType)
-    return @inbounds convert(CoefType, _cispi(CoefType, θ) * coefficients(a)[q])
+    return @inbounds _cispi(CoefType, θ) * convert(CoefType, coefficients(a)[q])
 end
 
-# coefficient of `Projection(s) * a`, at the representative `α`
-function _sym_getcoefficient(a::Sequence, s::SymmetricSpace, α)
+# average of `a` over the orbit of the representative `α`
+function _sym_getcoefficient(a::Sequence, s::SequenceSpace, α, ::Type{T}) where {T}
     ds = desymmetrize(s)
     G = elements(symmetry(s))
     _, θ_α = _unsafe_rep_pos_cocycle(s, α)
-    t_α = getcoefficient(a, (ds, α)) * conj(_cispi(eltype(a), θ_α)) # a_α read on the full lattice
+    t_α = getcoefficient(a, (ds, α), T) * conj(_cispi(T, θ_α)) # a_α read on the full lattice
     δ = zero(t_α)
     for h ∈ G # orbit of α, each point reached |Stab(α)| times
         k = h.lattice_aut(α)
         _, θ_k = _unsafe_rep_pos_cocycle(s, k)
-        δ += getcoefficient(a, (ds, k)) * conj(_cispi(eltype(a), θ_k)) - t_α # zero when `a` already has the symmetry
+        δ += getcoefficient(a, (ds, k), T) * conj(_cispi(T, θ_k)) - t_α # zero when `a` already has the symmetry
     end
     return t_α + δ / exact(length(G)) # average over the orbit
 end

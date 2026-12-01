@@ -27,8 +27,8 @@ function mul!(c::Sequence, A::LinearOperator, b::Sequence, α::Number, β::Numbe
     pdomA, psb  = _promote_space(domain(A), space(b))
     psc, pcodomA = _promote_space(space(c), codomain(A))
     _iscompatible(psc, pcodomA) & _iscompatible(psb, pdomA) || return throw(ArgumentError("spaces must be compatible"))
-    _same_symmetry(pdomA, psb) || return mul!(c, A, project(b, pdomA), α, β)
-    _same_symmetry(pcodomA, psc) || return mul!(c, project(A, pdomA, psc), b, α, β)
+    _has_symmetry(pdomA, psb) || return mul!(c, A, project(b, pdomA), α, β)
+    _has_symmetry(pcodomA, psc) || return mul!(c, project(A, pdomA, psc), b, α, β)
     _mul!(Sequence(psc, coefficients(c)), LinearOperator(pdomA, pcodomA, coefficients(A)), Sequence(psb, coefficients(b)), α, β)
     return c
 end
@@ -44,7 +44,7 @@ Base.:*(A::LinearOperator, b::AbstractSequence) = A * (Projection(domain(A)) * b
 function Base.:*(A::LinearOperator, b::Sequence)
     pdomA, psb = _promote_space(domain(A), space(b))
     _iscompatible(pdomA, psb) || return throw(ArgumentError("spaces must be compatible: A has domain $(domain(A)), b has space $(space(b))"))
-    _same_symmetry(pdomA, psb) || return A * project(b, pdomA)
+    _has_symmetry(pdomA, psb) || return A * project(b, pdomA)
     c = zeros(promote_type(eltype(A), eltype(b)), codomain(A))
     _mul!(c, LinearOperator(pdomA, codomain(A), coefficients(A)), Sequence(psb, coefficients(b)), exact(true), exact(false))
     return c

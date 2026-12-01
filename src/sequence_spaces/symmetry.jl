@@ -413,9 +413,20 @@ _iscompatible(s₁::SymmetricSpace, s₂::SymmetricSpace) = _iscompatible(desymm
 _iscompatible(s₁::SymmetricSpace, s₂::NoSymSpace) = _iscompatible(desymmetrize(s₁), s₂)
 _iscompatible(s₁::NoSymSpace, s₂::SymmetricSpace) = _iscompatible(s₁, desymmetrize(s₂))
 
-_same_symmetry(::ScalarSpace, ::ScalarSpace) = true
-_same_symmetry(s₁::SequenceSpace, s₂::SequenceSpace) = symmetry(s₁) == symmetry(s₂)
-_same_symmetry(s₁::CartesianSpace, s₂::CartesianSpace) = (nspaces(s₁) == nspaces(s₂)) && all(i -> _same_symmetry(s₁[i], s₂[i]), 1:nspaces(s₁))
+# whether two spaces carry the same symmetry.
+_has_symmetry(::ScalarSpace, ::ScalarSpace) = true
+_has_symmetry(::NoSymSpace, ::NoSymSpace) = true
+_has_symmetry(::NoSymSpace, ::SymmetricSpace) = false # `SymmetricSpace` with the trivial group is not detected
+_has_symmetry(::SymmetricSpace, ::NoSymSpace) = false # `SymmetricSpace` with the trivial group is not detected
+_has_symmetry(s₁::SequenceSpace, s₂::SequenceSpace) = symmetry(s₁) == symmetry(s₂)
+_has_symmetry(s₁::CartesianSpace, s₂::CartesianSpace) = (nspaces(s₁) == nspaces(s₂)) && all(i -> _has_symmetry(s₁[i], s₂[i]), 1:nspaces(s₁))
+
+# whether the symmetry of `s` is a subgroup of the symmetry of `own` (cf. `getcoefficient`)
+_has_weaker_symmetry(::ScalarSpace, ::ScalarSpace) = true
+_has_weaker_symmetry(::SequenceSpace, ::SequenceSpace) = false
+_has_weaker_symmetry(::NoSymSpace, ::SequenceSpace) = true
+_has_weaker_symmetry(s::SymmetricSpace, own::SymmetricSpace) = issubset(symmetry(s), symmetry(own))
+_has_weaker_symmetry(s::CartesianSpace, own::CartesianSpace) = (nspaces(s) == nspaces(own)) && all(i -> _has_weaker_symmetry(s[i], own[i]), 1:nspaces(s))
 
 # the group is exact data: intervalization only reaches the space of the coefficients
 IntervalArithmetic.interval(::Type{T}, s::SymmetricSpace) where {T<:IntervalArithmetic.NumTypes} = SymmetricSpace(interval(T, desymmetrize(s)), symmetry(s))

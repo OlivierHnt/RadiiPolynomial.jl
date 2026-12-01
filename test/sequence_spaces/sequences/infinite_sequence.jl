@@ -180,10 +180,8 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
         @test all(isequal_interval.([ia[k] for k ∈ 0:2], enclosures))
         @test all(isequal_interval.(ia[0:1], enclosures[1:2]))
         @test all(isequal_interval.(ia[:], enclosures))
-        @test all(isequal_interval.(collect(ia), enclosures))
         @test all(isequal_interval.(coefficients(project(ia, 𝒯)), enclosures))
         @test isequal_interval(ia[end], enclosures[3])
-        @test isequal_interval(first(ia), enclosures[1])
         @test isguaranteed(ia[1])
         @test isequal_interval(sequence(ia)[1], interval(2.0))
         @test_throws BoundsError ia[3]
@@ -202,7 +200,6 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
         # floating-point coefficients cannot enclose an error
         i_f = InfiniteSequence(a, 0.5, 0.1, 0.6, Ell1())
         @test i_f[1] == 2.0
-        @test collect(i_f) == [1.0, 2.0, 1.0]
 
         s = 𝒯 ⊗ Fourier(1, 1.0)
         it = InfiniteSequence(Sequence(s, interval.(collect(1.0:dimension(s)))),

@@ -104,7 +104,7 @@ function _project!(C::LinearOperator{<:SequenceSpace,<:SequenceSpace}, ℳ::Mult
             for (i, α) ∈ enumerate(indices(codom))
                 l = _extract_valid_index(ds, α, β)
                 if _checkbounds_indices(l, ds)
-                    v = getcoefficient(sequence(ℳ), (ds, l))
+                    v = getcoefficient(sequence(ℳ), (ds, l), eltype(C))
                     @inbounds coefficients(C)[i,q] += one_factor ? v : factor * v
                 end
             end

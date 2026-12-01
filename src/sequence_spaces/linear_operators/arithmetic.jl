@@ -102,7 +102,7 @@ ldiv!(b::Number, A::LinearOperator) = LinearOperator(domain(A), codomain(A), ldi
 function Base.:*(A::LinearOperator, B::LinearOperator)
     pdomA, pcodomB = _promote_space(domain(A), codomain(B))
     _iscompatible(pdomA, pcodomB) || return throw(ArgumentError("spaces must be compatible: A has domain $(domain(A)), B has codomain $(codomain(B))"))
-    _same_symmetry(pdomA, pcodomB) || return A * project(B, domain(B), pdomA)
+    _has_symmetry(pdomA, pcodomB) || return A * project(B, domain(B), pdomA)
     C = zeros(promote_type(eltype(A), eltype(B)), domain(B), codomain(A))
     _mul!(C, LinearOperator(pdomA, codomain(A), coefficients(A)), LinearOperator(domain(B), pcodomB, coefficients(B)), exact(true), exact(false))
     return C
@@ -113,9 +113,9 @@ function mul!(C::LinearOperator, A::LinearOperator, B::LinearOperator, α::Numbe
     pcodomC, pcodomA = _promote_space(codomain(C), codomain(A))
     pdomA, pcodomB = _promote_space(domain(A), codomain(B))
     _iscompatible(pdomC, pdomB) & _iscompatible(pcodomC, pcodomA) & _iscompatible(pdomA, pcodomB) || return throw(ArgumentError("spaces must be compatible"))
-    _same_symmetry(pdomA, pcodomB) || return mul!(C, A, project(B, domain(B), pdomA), α, β)
-    _same_symmetry(pdomB, pdomC) || return mul!(C, A, project(B, pdomC, codomain(B)), α, β)
-    _same_symmetry(pcodomA, pcodomC) || return mul!(C, project(A, domain(A), pcodomC), B, α, β)
+    _has_symmetry(pdomA, pcodomB) || return mul!(C, A, project(B, domain(B), pdomA), α, β)
+    _has_symmetry(pdomB, pdomC) || return mul!(C, A, project(B, pdomC, codomain(B)), α, β)
+    _has_symmetry(pcodomA, pcodomC) || return mul!(C, project(A, domain(A), pcodomC), B, α, β)
     _mul!(LinearOperator(pdomC, pcodomC, coefficients(C)),
           LinearOperator(pdomA, pcodomA, coefficients(A)),
           LinearOperator(pdomB, pcodomB, coefficients(B)), α, β)
@@ -267,16 +267,16 @@ function _add!(C::LinearOperator, A::LinearOperator, B::LinearOperator)
     elseif domain_A == domain_C && codomain_A == codomain_C
         coefficients(C) .= coefficients(A)
         @inbounds for β ∈ indices(domain_C), α ∈ indices(codomain_C)
-            C[α,β] += getcoefficient(B, (codomain_C, α), (domain_C, β))
+            C[α,β] += getcoefficient(B, (codomain_C, α), (domain_C, β), eltype(C))
         end
     elseif domain_B == domain_C && codomain_B == codomain_C
         coefficients(C) .= coefficients(B)
         @inbounds for β ∈ indices(domain_C), α ∈ indices(codomain_C)
-            C[α,β] += getcoefficient(A, (codomain_C, α), (domain_C, β))
+            C[α,β] += getcoefficient(A, (codomain_C, α), (domain_C, β), eltype(C))
         end
     else
         @inbounds for β ∈ indices(domain_C), α ∈ indices(codomain_C)
-            C[α,β] = getcoefficient(A, (codomain_C, α), (domain_C, β)) + getcoefficient(B, (codomain_C, α), (domain_C, β))
+            C[α,β] = getcoefficient(A, (codomain_C, α), (domain_C, β), eltype(C)) + getcoefficient(B, (codomain_C, α), (domain_C, β), eltype(C))
         end
     end
     return C
@@ -291,16 +291,16 @@ function _sub!(C::LinearOperator, A::LinearOperator, B::LinearOperator)
     elseif domain_A == domain_C && codomain_A == codomain_C
         coefficients(C) .= coefficients(A)
         @inbounds for β ∈ indices(domain_C), α ∈ indices(codomain_C)
-            C[α,β] -= getcoefficient(B, (codomain_C, α), (domain_C, β))
+            C[α,β] -= getcoefficient(B, (codomain_C, α), (domain_C, β), eltype(C))
         end
     elseif domain_B == domain_C && codomain_B == codomain_C
         coefficients(C) .= (-).(coefficients(B))
         @inbounds for β ∈ indices(domain_C), α ∈ indices(codomain_C)
-            C[α,β] += getcoefficient(A, (codomain_C, α), (domain_C, β))
+            C[α,β] += getcoefficient(A, (codomain_C, α), (domain_C, β), eltype(C))
         end
     else
         @inbounds for β ∈ indices(domain_C), α ∈ indices(codomain_C)
-            C[α,β] = getcoefficient(A, (codomain_C, α), (domain_C, β)) - getcoefficient(B, (codomain_C, α), (domain_C, β))
+            C[α,β] = getcoefficient(A, (codomain_C, α), (domain_C, β), eltype(C)) - getcoefficient(B, (codomain_C, α), (domain_C, β), eltype(C))
         end
     end
     return C
@@ -313,7 +313,7 @@ function _radd!(A::LinearOperator, B::LinearOperator)
         coefficients(A) .+= coefficients(B)
     else
         @inbounds for β ∈ indices(domain_A), α ∈ indices(codomain_A)
-            A[α,β] += getcoefficient(B, (codomain_A, α), (domain_A, β))
+            A[α,β] += getcoefficient(B, (codomain_A, α), (domain_A, β), eltype(A))
         end
     end
     return A
@@ -328,7 +328,7 @@ function _rsub!(A::LinearOperator, B::LinearOperator)
         coefficients(A) .-= coefficients(B)
     else
         @inbounds for β ∈ indices(domain_A), α ∈ indices(codomain_A)
-            A[α,β] -= getcoefficient(B, (codomain_A, α), (domain_A, β))
+            A[α,β] -= getcoefficient(B, (codomain_A, α), (domain_A, β), eltype(A))
         end
     end
     return A
@@ -343,7 +343,7 @@ function _lsub!(A::LinearOperator, B::LinearOperator)
     else
         B_ .= (-).(B_)
         @inbounds for β ∈ indices(domain_B), α ∈ indices(codomain_B)
-            B[α,β] += getcoefficient(A, (codomain_B, α), (domain_B, β))
+            B[α,β] += getcoefficient(A, (codomain_B, α), (domain_B, β), eltype(B))
         end
     end
     return B
@@ -687,7 +687,7 @@ function _radd!(A::LinearOperator{<:SequenceSpace,<:SequenceSpace}, J::UniformSc
         @inbounds for i ∈ axes(A_, 1)
             A_[i,i] += J.λ
         end
-    elseif _same_symmetry(domain_A, codomain_A)
+    elseif _has_symmetry(domain_A, codomain_A)
         @inbounds for α ∈ indices(domain_A ∩ codomain_A)
             A[α,α] += J.λ
         end

@@ -297,61 +297,42 @@ end
 # assume compatibility
 
 getcoefficient(A::LinearOperator, (codom, α)::Tuple{VectorSpace,Any}, (dom, β)::Tuple{VectorSpace,Any}) =
-    _getcoefficient(A, α, β)
+    getcoefficient(A, (codom, α), (dom, β), eltype(A))
 
-function getcoefficient(A::LinearOperator{<:SymmetricSpace,<:SymmetricSpace}, (codom, α)::Tuple{SymmetricSpace,Any}, (dom, β)::Tuple{SymmetricSpace,Any})
-    (symmetry(codomain(A)) == symmetry(codom)) & (symmetry(domain(A)) == symmetry(dom)) && return _getcoefficient(A, α, β)
-    issubset(symmetry(codom), symmetry(codomain(A))) & issubset(symmetry(dom), symmetry(domain(A))) && return _desym_getcoefficient(A, α, β) * exact(_orbit_length(symmetry(dom), β))
-    return _sym_getcoefficient(A, dom, codom, α, β, eltype(A))
+function getcoefficient(A::LinearOperator, (codom, α)::Tuple{VectorSpace,Any}, (dom, β)::Tuple{VectorSpace,Any}, ::Type{T}) where {T}
+    _has_symmetry(codom, codomain(A)) & _has_symmetry(dom, domain(A)) && return _getcoefficient(A, α, β)
+    _has_weaker_symmetry(codom, codomain(A)) & _has_weaker_symmetry(dom, domain(A)) &&
+        return _desym_getcoefficient(A, α, β, T) * exact(_orbit_length(dom, β))
+    return _sym_getcoefficient(_scalar_as_zero_space(A, dom, codom, α, β)..., T)
 end
-getcoefficient(A::LinearOperator{<:SymmetricSpace,<:SymmetricSpace}, (codom, α)::Tuple{NoSymSpace,Any}, (dom, β)::Tuple{NoSymSpace,Any}) =
-    _desym_getcoefficient(A, α, β)
-getcoefficient(A::LinearOperator{<:SymmetricSpace,<:VectorSpace}, (codom, α)::Tuple{VectorSpace,Any}, (dom, β)::Tuple{NoSymSpace,Any}) =
-    _desym_getcoefficient(A, α, β)
-getcoefficient(A::LinearOperator{<:VectorSpace,<:SymmetricSpace}, (codom, α)::Tuple{NoSymSpace,Any}, (dom, β)::Tuple{VectorSpace,Any}) =
-    _desym_getcoefficient(A, α, β)
-getcoefficient(A::LinearOperator, (codom, α)::Tuple{SymmetricSpace,Any}, (dom, β)::Tuple{SymmetricSpace,Any}) =
-    _sym_getcoefficient(A, dom, codom, α, β, eltype(A))
-getcoefficient(A::LinearOperator, (codom, α)::Tuple{SymmetricSpace,Any}, (dom, β)::Tuple{NoSymSpace,Any}) =
-    _sym_getcoefficient(A, dom, codom, α, β, eltype(A))
-getcoefficient(A::LinearOperator, (codom, α)::Tuple{NoSymSpace,Any}, (dom, β)::Tuple{SymmetricSpace,Any}) =
-    _sym_getcoefficient(A, dom, codom, α, β, eltype(A))
-# a scalar side is read as the zero space of the other side (cf. `_promote_space`)
-function getcoefficient(A::LinearOperator, (codom, α)::Tuple{ScalarSpace,Any}, (dom, β)::Tuple{SymmetricSpace,Any})
-    s₀ = _zero_space(desymmetrize(dom))
-    return getcoefficient(LinearOperator(domain(A), s₀, coefficients(A)), (s₀, _findindex_constant(s₀)), (dom, β))
-end
-function getcoefficient(A::LinearOperator, (codom, α)::Tuple{SymmetricSpace,Any}, (dom, β)::Tuple{ScalarSpace,Any})
+
+# if domain or codomain is a `ScalarSpace`, use the zero space of the other
+function _scalar_as_zero_space(A::LinearOperator, ::ScalarSpace, codom::SymmetricSpace, α, β)
     s₀ = _zero_space(desymmetrize(codom))
-    return getcoefficient(LinearOperator(s₀, codomain(A), coefficients(A)), (codom, α), (s₀, _findindex_constant(s₀)))
+    return (LinearOperator(s₀, codomain(A), coefficients(A)), s₀, codom, α, _findindex_constant(s₀))
 end
-# one requested side carries a symmetry while the other one is read on the full lattice (needed to resolve method ambiguity)
-function getcoefficient(A::LinearOperator{<:SymmetricSpace,<:VectorSpace}, (codom, α)::Tuple{SymmetricSpace,Any}, (dom, β)::Tuple{NoSymSpace,Any})
-    issubset(symmetry(codom), symmetry(codomain(A))) && return _desym_getcoefficient(A, α, β)
-    return _sym_getcoefficient(A, dom, codom, α, β, eltype(A))
+function _scalar_as_zero_space(A::LinearOperator, dom::SymmetricSpace, ::ScalarSpace, α, β)
+    s₀ = _zero_space(desymmetrize(dom))
+    return (LinearOperator(domain(A), s₀, coefficients(A)), dom, s₀, _findindex_constant(s₀), β)
 end
-function getcoefficient(A::LinearOperator{<:VectorSpace,<:SymmetricSpace}, (codom, α)::Tuple{NoSymSpace,Any}, (dom, β)::Tuple{SymmetricSpace,Any})
-    issubset(symmetry(dom), symmetry(domain(A))) && return _desym_getcoefficient(A, α, β) * exact(_orbit_length(symmetry(dom), β))
-    return _sym_getcoefficient(A, dom, codom, α, β, eltype(A))
-end
+_scalar_as_zero_space(A::LinearOperator, dom::VectorSpace, codom::VectorSpace, α, β) = (A, dom, codom, α, β)
 
 function _getcoefficient(A::LinearOperator, α, β)
     _checkbounds_indices(α, codomain(A)) & _checkbounds_indices(β, domain(A)) || return zero(eltype(A))
     return A[α,β]
 end
 
-# `A` read on the full lattice, extended by zero outside the sequences carrying its symmetry: `A_{k,l} = e^{iπ(θ_k - θ_l)}
-# A_{rep k, rep l} / |Orb(l)|` (a side of `A` without symmetry is read as is). At the representatives of a requested
-# space carrying a weaker symmetry than `A` this is the compression, times the length of the orbit on the domain side.
-function _desym_getcoefficient(A::LinearOperator, α, β)
-    CoefType = complex(eltype(A))
+# `A_{k,l} = e^{iπ(θ_k - θ_l)} extended by zero outside the sequences carrying its symmetry
+# A_{rep k, rep l} / |Orb(l)|`
+function _desym_getcoefficient(A::LinearOperator, α, β, ::Type{T}) where {T}
+    CoefType = complex(T)
     _checkbounds_indices(α, desymmetrize(codomain(A))) & _checkbounds_indices(β, desymmetrize(domain(A))) || return zero(CoefType)
     qα, θ_α = _unsafe_rep_pos_cocycle(codomain(A), α)
     qβ, θ_β = _unsafe_rep_pos_cocycle(domain(A), β)
     (qα != 0) & (qβ != 0) || return zero(CoefType)
     c = @inbounds coefficients(A)[qα,qβ]
     _safe_iszero(c) && return zero(CoefType) # no factor on a zero: an exact zero stays exact
-    return convert(CoefType, _cispi(CoefType, θ_α) * conj(_cispi(CoefType, θ_β)) * c / exact(_orbit_length(domain(A), β)))
+    return _cispi(CoefType, θ_α) * conj(_cispi(CoefType, θ_β)) * convert(CoefType, c) / exact(_orbit_length(domain(A), β))
 end
 _orbit_length(::VectorSpace, k) = 1
 _orbit_length(s::SymmetricSpace, k) = _orbit_length(symmetry(s), k)

@@ -47,7 +47,6 @@ function (nl::Nonlinearity)(a::InfiniteSequence; codomain::Union{Nothing,Sequenc
     ε = total_error(a)
 
     ν = _analyticity_rate(banachspace(a))
-    _validate_rate(space(seq_a), ν)
 
     ρ = _safe_iszero(ε) ? ε : exact(1) + ε # any ρ > ε is valid, with the bound ε M / (ρ - ε); here ρ - ε = 1
 

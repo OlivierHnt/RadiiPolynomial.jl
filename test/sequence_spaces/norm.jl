@@ -235,7 +235,14 @@ _norm_desymmetrized(a, X) = norm(Projection(desymmetrize(space(a))) * a, X)
         s = Sequence(Taylor(2), [1.0, -2.0, 3.0])
         ℳ = Multiplication(s)
         @test opnorm(ℳ, Ell1()) == norm(s, Ell1()) == 6.0
-        @test opnorm(ℳ, Ell2(GeometricWeight(2.0))) == norm(s, Ell2(GeometricWeight(2.0)))
+        @test opnorm(ℳ, Ell1(GeometricWeight(2.0)), Ell1()) == norm(s, Ell1()) == 6.0
+        @test_throws DomainError opnorm(ℳ, Ell1(), Ell1(GeometricWeight(2.0)))
+        # only ℓ¹ is a Banach algebra under convolution: on ℓ² and ℓ^∞ the norm of the sequence is not a bound,
+        # the multiplication by 1 + e^{iθ} has norm 2
+        @test_throws MethodError opnorm(ℳ, Ell2(GeometricWeight(2.0)))
+        @test_throws MethodError opnorm(ℳ, EllInf())
+        b = Sequence(Fourier(1, 1.0), [0.0im, 1.0, 1.0])
+        @test opnorm(Multiplication(b), Ell1()) == 2.0 > norm(b, Ell2())
     end
 
     @testset "opnorm of a functional" begin

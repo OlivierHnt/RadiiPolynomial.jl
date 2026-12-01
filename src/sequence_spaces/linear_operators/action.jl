@@ -1,15 +1,19 @@
 (S::AbstractLinearOperator)(b::AbstractSequence) = *(S, b)
-function Base.:*(A::AbstractLinearOperator, b::AbstractSequence)
+function Base.:*(A::AbstractLinearOperator, b::Sequence)
     space_b = space(b)
     codomain(A, space_b) isa UndefSpace && return throw(ArgumentError("the codomain of the operator over $space_b is undefined: the result cannot be represented as a sequence, truncate it with a projection first, e.g. `Projection(codomain) * A * b`"))
     return (A * Projection(space_b, eltype(b))) * b
 end
 # Base.:*(S::AbstractLinearOperator, b::Sequence) = (S * Projection(space(b))) * b # each operator should provide their own method
-Base.:*(J::UniformScalingOperator, b::AbstractSequence) = J.λ * b
+Base.:*(J::UniformScalingOperator, b::Sequence) = J.λ * b
+Base.:*(J::UniformScalingOperator, b::InfiniteSequence) = J.λ * b
 Base.:*(J::UniformScaling, b::AbstractSequence) = UniformScalingOperator(J) * b
-Base.:*(A::Add, b::AbstractSequence) = A.A * b + A.B * b
-Base.:*(A::Negate, b::AbstractSequence) = -(A.A * b)
-Base.:*(A::ComposedOperator, b::AbstractSequence) = A.outer * (A.inner * b)
+Base.:*(A::Add, b::Sequence) = A.A * b + A.B * b
+Base.:*(A::Add, b::InfiniteSequence) = A.A * b + A.B * b
+Base.:*(A::Negate, b::Sequence) = -(A.A * b)
+Base.:*(A::Negate, b::InfiniteSequence) = -(A.A * b)
+Base.:*(A::ComposedOperator, b::Sequence) = A.outer * (A.inner * b)
+Base.:*(A::ComposedOperator, b::InfiniteSequence) = A.outer * (A.inner * b)
 
 
 
@@ -39,8 +43,6 @@ end
 
 # methods for `LinearOperator`
 
-Base.:*(A::LinearOperator, b::AbstractSequence) = A * (Projection(domain(A)) * b)
-
 function Base.:*(A::LinearOperator, b::Sequence)
     pdomA, psb = _promote_space(domain(A), space(b))
     _iscompatible(pdomA, psb) || return throw(ArgumentError("spaces must be compatible: A has domain $(domain(A)), b has space $(space(b))"))
@@ -52,15 +54,14 @@ end
 
 function Base.:*(A::LinearOperator, b::InfiniteSequence)
     X = banachspace(b)
-    return InfiniteSequence(A * sequence(b), X; total_error = opnorm(A, X) * total_error(b))
+    e = opnorm(A, X) * total_error(b)
+    return _enclose(A * sequence(b), e, zero(e), e, X)
 end
 
-# a functional has no tail: the error is carried by the coefficient
-function Base.:*(A::LinearOperator{<:VectorSpace,ScalarSpace}, b::InfiniteSequence)
-    X = banachspace(b)
-    c = A * sequence(b)
-    return Sequence(space(c), [interval(c[1], opnorm(A, X) * total_error(b); format = :midpoint)])
-end
+_enclose(c::Sequence{<:SequenceSpace}, finite_error::Real, tail_error::Real, total_error::Real, X::BanachSpace) =
+    _infinite_sequence(c, finite_error, tail_error, total_error, X)
+_enclose(c::Sequence{ScalarSpace}, ::Real, ::Real, total_error::Real, ::BanachSpace) =
+    Sequence(space(c), [interval(c[1], total_error; format = :midpoint)])
 
 mul!(c::Sequence, A::LinearOperator, b::AbstractSequence, α::Number, β::Number) =
     mul!(c, A, project(b, domain(A)), α, β)

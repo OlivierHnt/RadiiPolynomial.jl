@@ -183,7 +183,8 @@ _coeftype(𝒮::Scale, s::SymmetricSpace, ::Type{T}) where {T} =
 
 # action
 
-Base.:*(𝒮::Scale, a::AbstractSequence) = scale(a, value(𝒮))
+Base.:*(𝒮::Scale, a::Sequence) = scale(a, value(𝒮))
+Base.:*(𝒮::Scale, a::InfiniteSequence) = scale(a, value(𝒮))
 
 function scale(a::Sequence, γ::Union{Number,Tuple{Vararg{Number}}})
     𝒮 = Scale(γ)

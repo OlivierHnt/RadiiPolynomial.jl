@@ -154,7 +154,8 @@ _coeftype(𝒮::Shift, s::SymmetricSpace, ::Type{T}) where {T} =
 
 # action
 
-Base.:*(𝒮::Shift, a::AbstractSequence) = shift(a, value(𝒮))
+Base.:*(𝒮::Shift, a::Sequence) = shift(a, value(𝒮))
+Base.:*(𝒮::Shift, a::InfiniteSequence) = shift(a, value(𝒮))
 
 function shift(a::Sequence, τ::Union{Number,Tuple{Vararg{Number}}})
     𝒮 = Shift(τ)

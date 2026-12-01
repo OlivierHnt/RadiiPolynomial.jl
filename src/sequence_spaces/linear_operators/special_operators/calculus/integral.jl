@@ -216,7 +216,8 @@ end
 
 # action
 
-Base.:*(ℐ::Integral, a::AbstractSequence) = integrate(a, condition(ℐ))
+Base.:*(ℐ::Integral, a::Sequence) = integrate(a, condition(ℐ))
+Base.:*(ℐ::Integral, a::InfiniteSequence) = integrate(a, condition(ℐ))
 
 function integrate(a::Sequence, ℰ::Union{Nothing,Evaluation,Tuple{Vararg{Union{Nothing,Evaluation}}}}=Evaluation(nothing))
     ℐ = Integral(ℰ)

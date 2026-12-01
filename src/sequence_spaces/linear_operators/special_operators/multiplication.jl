@@ -15,6 +15,9 @@ end
 
 sequence(ℳ::Multiplication) = ℳ.sequence
 
+Base.eltype(ℳ::Multiplication) = eltype(sequence(ℳ))
+Base.eltype(::Type{Multiplication{T}}) where {T<:Sequence{<:SequenceSpace}} = eltype(T)
+
 IntervalArithmetic.interval(::Type{T}, ℳ::Multiplication) where {T<:IntervalArithmetic.NumTypes} = Multiplication(IntervalArithmetic.interval(T, sequence(ℳ)))
 IntervalArithmetic.interval(ℳ::Multiplication) = Multiplication(interval(sequence(ℳ)))
 # IntervalArithmetic._infer_numtype(ℳ::Multiplication) = IntervalArithmetic._infer_numtype(sequence(ℳ))
@@ -160,3 +163,4 @@ _extract_valid_index(::Chebyshev, i::Int) = abs(i)
 #
 
 Base.:*(ℳ::Multiplication, a::Sequence) = *(sequence(ℳ), a)
+Base.:*(ℳ::Multiplication, a::InfiniteSequence) = *(sequence(ℳ), a)

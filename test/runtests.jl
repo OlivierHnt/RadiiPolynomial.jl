@@ -28,6 +28,7 @@ const TEST_FILES = filter(file -> isempty(ARGS) || any(arg -> occursin(arg, file
     "sequence_spaces/linear_operators/special_operators/scale.jl",
     "sequence_spaces/linear_operators/special_operators/shift.jl",
     "sequence_spaces/norm.jl",
+    "sequence_spaces/linear_operators/infinite_linear_operator.jl",
     "utilities.jl",
     "rpa/interval_existence.jl",
     "rpa/newton.jl",

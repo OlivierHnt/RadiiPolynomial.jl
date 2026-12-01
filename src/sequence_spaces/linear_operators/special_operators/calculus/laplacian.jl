@@ -88,7 +88,7 @@ _coeftype(Δ::Laplacian, s::SymmetricSpace{<:TensorSpace{<:NTuple{N,Fourier}}}, 
 
 # action
 
-Base.:*(::Laplacian, a::AbstractSequence) = laplacian(a)
+Base.:*(::Laplacian, a::Sequence) = laplacian(a)
 
 function laplacian(a::Sequence)
     Δ = Laplacian()

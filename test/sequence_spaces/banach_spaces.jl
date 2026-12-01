@@ -133,11 +133,16 @@
         end
     end
 
-    @testset "min of mixed weight types" begin
-        # a geometric rate 1 has no decay, a rate > 1 decays faster than any algebraic weight
-        for (ν, w) ∈ ((1.0, AlgebraicWeight(0.0)), (2.0, AlgebraicWeight(3.0)))
-            @test min(AlgebraicWeight(3.0), GeometricWeight(ν)) == min(GeometricWeight(ν), AlgebraicWeight(3.0)) == w
+    @testset "min, max: weights of the same class only" begin
+        for f ∈ (min, max)
+            @test_throws MethodError f(AlgebraicWeight(3.0), GeometricWeight(1.1))
+            @test_throws MethodError f(GeometricWeight(1.1), AlgebraicWeight(3.0))
+            @test_throws MethodError f(BesselWeight(1.0), GeometricWeight(2.0))
         end
+        @test max(GeometricWeight(2.0), GeometricWeight(3.0)) == GeometricWeight(3.0)
+        @test max(AlgebraicWeight(1.0), AlgebraicWeight(2.5)) == AlgebraicWeight(2.5)
+        @test max(BesselWeight(1.0), BesselWeight(2.0)) == BesselWeight(2.0)
+        @test max(IdentityWeight(), GeometricWeight(2.0)) == max(GeometricWeight(2.0), IdentityWeight()) == GeometricWeight(2.0)
     end
 
     @testset "$name" for (name, E, alias, w, w₂) ∈ (("Ell1", Ell1, ℓ¹, GeometricWeight(2.0), AlgebraicWeight(1.0)),
@@ -166,6 +171,25 @@
         @test !(Ell2() == EllInf())
     end
 
+    @testset "inclusion" begin
+        ⊂ = RadiiPolynomial._issubspace
+        # weights of the same class: by their rate; every class against the identity weight
+        for (E, W) ∈ ((Ell1, GeometricWeight), (Ell1, AlgebraicWeight), (Ell2, BesselWeight), (EllInf, AlgebraicWeight))
+            @test E(W(3.0)) ⊂ E(W(2.0)) && E(W(2.0)) ⊂ E(W(2.0)) && !(E(W(2.0)) ⊂ E(W(3.0)))
+            @test E(W(2.0)) ⊂ E() && !(E() ⊂ E(W(2.0)))
+            @test E() ⊂ E()
+        end
+        # a weight without decay is the identity weight
+        @test Ell1() ⊂ Ell1(GeometricWeight(1.0)) && Ell1() ⊂ Ell1(AlgebraicWeight(0.0)) && Ell2() ⊂ Ell2(BesselWeight(0.0))
+        # each weight of a tuple
+        @test Ell1(GeometricWeight(3.0), AlgebraicWeight(1.0)) ⊂ Ell1(GeometricWeight(2.0), AlgebraicWeight(1.0))
+        @test !(Ell1(GeometricWeight(3.0), AlgebraicWeight(0.5)) ⊂ Ell1(GeometricWeight(2.0), AlgebraicWeight(1.0)))
+        # nothing else
+        @test !(Ell1(GeometricWeight(2.0)) ⊂ Ell1(AlgebraicWeight(1.0))) && !(Ell1(AlgebraicWeight(1.0)) ⊂ Ell1(GeometricWeight(2.0)))
+        @test !(Ell1() ⊂ Ell2()) && !(Ell2(BesselWeight(1.0)) ⊂ Ell2(GeometricWeight(2.0)))
+        @test !(NormedCartesianSpace(Ell1(), EllInf()) ⊂ NormedCartesianSpace(Ell1(), EllInf()))
+    end
+
     @testset "union, intersect" begin
         # as sets: union keeps the smaller weight, the smallest space where both elements live
         @test union(Ell1(GeometricWeight(2.0)), Ell1(GeometricWeight(3.0))) == Ell1(GeometricWeight(2.0))
@@ -188,6 +212,15 @@
         @test_throws MethodError intersect(Ell1(), Ell2())
         @test_throws MethodError intersect(Ell2(), EllInf())
         @test_throws MethodError intersect(Ell1(), NormedCartesianSpace(Ell1(), EllInf()))
+
+        # weights of the same class only: the mode 1 has norm 8 with an algebraic weight against 1.1 with a geometric one
+        Xₐ, X_g = Ell1(AlgebraicWeight(3.0)), Ell1(GeometricWeight(1.1))
+        e₁ = Sequence(Taylor(1), [0.0, 1.0])
+        @test norm(e₁, Xₐ) > norm(e₁, X_g)
+        @test_throws MethodError union(Xₐ, X_g)
+        @test_throws MethodError intersect(X_g, Xₐ)
+        @test_throws MethodError union(Ell1(GeometricWeight(2.0), AlgebraicWeight(1.0)), Ell1(GeometricWeight(3.0), GeometricWeight(1.5)))
+        @test_throws MethodError InfiniteSequence(e₁, Xₐ) + InfiniteSequence(e₁, X_g; total_error = 0.1)
 
         # a sequence of the smaller space lies in both, with a smaller norm in the larger
         a = Sequence(Taylor(3), [1.0, 1.0, 1.0, 1.0])

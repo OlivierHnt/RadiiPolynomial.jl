@@ -95,6 +95,8 @@ include("sequence_spaces/linear_operators/special_operators/special_operators.jl
 import LinearAlgebra: norm, opnorm
 include("sequence_spaces/norm.jl")
     export norm, opnorm
+include("sequence_spaces/linear_operators/infinite_linear_operator.jl")
+    export InfiniteLinearOperator, operator, domain_banachspace, codomain_banachspace
 
 
 

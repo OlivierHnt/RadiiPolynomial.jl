@@ -78,7 +78,8 @@ InfiniteSequence(space::SequenceSpace, coefficients::AbstractVector, banachspace
     InfiniteSequence(Sequence(space, coefficients), banachspace; finite_error = finite_error, tail_error = tail_error, total_error = total_error)
 
 # requires X to be a Banach algebra under convolution: ℓ¹-type norms only
-_iscompatbanachspace(::SequenceSpace, ::BanachSpace) = false
+_iscompatbanachspace(::VectorSpace, ::BanachSpace) = false
+_iscompatbanachspace(::ScalarSpace, ::Ell1{IdentityWeight}) = true
 _iscompatbanachspace(::BaseSpace, ::Ell1{<:Weight}) = true
 _iscompatbanachspace(::TensorSpace, ::Ell1{IdentityWeight}) = true
 _iscompatbanachspace(::TensorSpace{<:NTuple{N,Fourier}}, ::Ell1{<:BesselWeight}) where {N} = true

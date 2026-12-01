@@ -67,7 +67,8 @@ IntervalArithmetic.interval(P::Projection) = Projection(interval(P.space), Inter
 
 #- action
 
-Base.:*(P::Projection, a::AbstractSequence) = project(a, P.space, _coeftype(P, space(a), eltype(a)))
+Base.:*(P::Projection, a::Sequence) = project(a, P.space, _coeftype(P, space(a), eltype(a)))
+Base.:*(P::Projection, a::InfiniteSequence) = project(a, P.space, _coeftype(P, space(a), eltype(a)))
 
 #- arithmetic
 

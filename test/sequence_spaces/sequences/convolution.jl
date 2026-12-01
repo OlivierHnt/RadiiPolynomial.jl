@@ -133,6 +133,8 @@ _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
         cases = (
             (products, Sequence(Taylor(3), [1.0, 2.0, 0.0, 3.0]), Sequence(Taylor(3), [2.0, 0.0, 1.0, 1.0]), 1e-10),
             (products, geometric, copy(geometric), 1e-9),
+            # a geometric and an algebraic decay
+            (products, _conv_seq(i -> 2.0^-i, Taylor(60)), _conv_seq(i -> inv((1.0 + i)^4), Taylor(60)), 1e-9),
             # under :fft a symmetric sequence is expanded on its full space and the product projected back
             (product, Sequence(evensym(Taylor(2)), [1.0, 3.0]), Sequence(evensym(Taylor(2)), [2.0, 4.0]), 1e-9),
             (product, d4_sym, d4_sym, 1e-9),

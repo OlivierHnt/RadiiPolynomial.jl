@@ -184,7 +184,8 @@ _coeftype(ℰ::Evaluation, s::SymmetricSpace, ::Type{T}) where {T} = _symtype(sy
 
 # action
 
-Base.:*(ℰ::Evaluation, a::AbstractSequence) = evaluate(a, value(ℰ))
+Base.:*(ℰ::Evaluation, a::Sequence) = evaluate(a, value(ℰ))
+Base.:*(ℰ::Evaluation, a::InfiniteSequence) = evaluate(a, value(ℰ))
 
 (a::AbstractSequence)(x::Union{Nothing,Number}, y::Union{Nothing,Number}...) = evaluate(a, (x, y...))
 (a::AbstractSequence)(x::Union{Nothing,Number}) = evaluate(a, x)

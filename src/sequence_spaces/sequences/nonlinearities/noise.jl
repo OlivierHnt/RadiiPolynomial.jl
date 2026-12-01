@@ -21,9 +21,13 @@ end
 
 # ‖a b‖ ≤ ‖a‖ ‖b‖ in the space fitted to the factors
 function BanachCeiling(a::Sequence, b::Sequence)
-    X = Ell1(weight(a)) ∪ Ell1(weight(b))
+    X = _fitted_banachspace(a, b, weight(a), weight(b))
     return BanachCeiling(norm(a, X) * norm(b, X), X)
 end
+_fitted_banachspace(::Sequence, ::Sequence, w_a::T, w_b::T) where {T} = Ell1(w_a) ∪ Ell1(w_b)
+# the factors are not fitted in the same class of weights, both in the algebraic one of the slower decay
+_fitted_banachspace(a::Sequence, b::Sequence, _, _) = Ell1(algebraicweight(a)) ∪ Ell1(algebraicweight(b))
+
 function BanachCeiling(a::Sequence, n::Integer)
     X = Ell1(weight(a))
     return BanachCeiling(norm(a, X) ^ n, X)

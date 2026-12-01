@@ -175,7 +175,8 @@ _coeftype(D::Derivative, s::SymmetricSpace, ::Type{T}) where {T} =
 
 # action
 
-Base.:*(𝒟::Derivative, a::AbstractSequence) = differentiate(a, order(𝒟))
+Base.:*(𝒟::Derivative, a::Sequence) = differentiate(a, order(𝒟))
+Base.:*(𝒟::Derivative, a::InfiniteSequence) = differentiate(a, order(𝒟))
 
 function differentiate(a::Sequence, α::Union{Int,Tuple{Vararg{Int}}}=1)
     𝒟 = Derivative(α)

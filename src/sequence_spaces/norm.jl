@@ -37,7 +37,7 @@ This is equivalent to:
 - `opnorm(A, Ell2(IdentityWeight()))` if `p == 2`
 - `opnorm(A, EllInf(IdentityWeight()))` if `p == Inf`
 
-See also: [`opnorm(::LinearOperator, ::BanachSpace)`](@ref),
+See also: [`opnorm(::AbstractLinearOperator, ::BanachSpace)`](@ref),
 [`opnorm(::LinearOperator, ::BanachSpace, ::BanachSpace)`](@ref) and
 [`opnorm(::LinearOperator{<:VectorSpace,ScalarSpace}, ::BanachSpace)`](@ref).
 """
@@ -60,7 +60,7 @@ Compute the operator norm of `A` where `X` is the Banach space corresponding to
 `domain(A)` and `Y` the Banach space corresponding to `codomain(A)`.
 
 See also: [`opnorm(::LinearOperator, ::Real=Inf)`](@ref),
-[`opnorm(::LinearOperator, ::BanachSpace)`](@ref) and
+[`opnorm(::AbstractLinearOperator, ::BanachSpace)`](@ref) and
 [`opnorm(::LinearOperator{<:VectorSpace,ScalarSpace}, ::BanachSpace)`](@ref).
 """
 function opnorm(A::LinearOperator, X::BanachSpace, Y::BanachSpace)
@@ -87,29 +87,37 @@ function _column_norm(s::SequenceSpace, Y::Union{Ell1,Ell2,EllInf})
     return A_col -> _norm(A_col, weights, Y)
 end
 
-"""
-    opnorm(A::LinearOperator, X::BanachSpace)
-
-Compute the operator norm of `A` where `X` is the Banach space corresponding to
-both `domain(A)` and `codomain(A)`.
-
-See also: [`opnorm(::LinearOperator, ::Real=Inf)`](@ref),
-[`opnorm(::LinearOperator, ::BanachSpace, ::BanachSpace)`](@ref) and
-[`opnorm(::LinearOperator{<:VectorSpace,ScalarSpace}, ::BanachSpace)`](@ref).
-"""
-opnorm(A::LinearOperator, X::BanachSpace) = opnorm(A, X, X)
-
 #
 
-opnorm(ℳ::Multiplication, X::BanachSpace) = norm(sequence(ℳ), X)
+"""
+    opnorm(A::AbstractLinearOperator, X::BanachSpace)
+
+Compute the operator norm of `A` from `X` to itself, namely `opnorm(A, X, X)`.
+"""
+opnorm(A::AbstractLinearOperator, X::BanachSpace) = opnorm(A, X, X)
+
+# ‖a b‖_Y ≤ ‖a‖_Y ‖b‖_Y ≤ ‖a‖_Y ‖b‖_X whenever X ⊆ Y; only ℓ¹ is a Banach algebra under convolution
+function opnorm(ℳ::Multiplication, X::Ell1, Y::Ell1)
+    _issubspace(X, Y) || return throw(DomainError((X, Y), "Y cannot be a smaller Banach space than X"))
+    return norm(sequence(ℳ), Y)
+end
 
 """
-    opnorm(A::ComposedOperator, X::BanachSpace)
+    opnorm(A::ComposedOperator, X::BanachSpace, Y::BanachSpace)
 
-Compute an upper bound of the operator norm of `A` on `X`, namely
-`opnorm(A.outer, X) * opnorm(A.inner, X)`.
+Compute an upper bound of the operator norm of `A`, namely the product of the
+operator norms of `A.outer`, from `X` to `Y`, and of `A.inner`, from `X` to itself.
 """
-opnorm(A::ComposedOperator, X::BanachSpace) = opnorm(A.outer, X) * opnorm(A.inner, X)
+opnorm(A::ComposedOperator, X::BanachSpace, Y::BanachSpace) = opnorm(A.outer, X, Y) * opnorm(A.inner, X)
+
+opnorm(A::Add, X::BanachSpace, Y::BanachSpace) = opnorm(A.A, X, Y) + opnorm(A.B, X, Y)
+
+opnorm(A::Negate, X::BanachSpace, Y::BanachSpace) = opnorm(A.A, X, Y)
+
+function opnorm(J::UniformScalingOperator, X::BanachSpace, Y::BanachSpace)
+    _issubspace(X, Y) || return throw(DomainError((X, Y), "Y cannot be a smaller Banach space than X"))
+    return abs(J.λ)
+end
 
 #
 
@@ -130,7 +138,7 @@ Compute the operator norm of `A` where `X` is the Banach space corresponding to
 
 See also: [`opnorm(::LinearOperator, ::Real=Inf)`](@ref),
 [`opnorm(::LinearOperator, ::BanachSpace, ::BanachSpace)`](@ref) and
-[`opnorm(::LinearOperator, ::BanachSpace)`](@ref).
+[`opnorm(::AbstractLinearOperator, ::BanachSpace)`](@ref).
 """
 opnorm(::LinearOperator{<:VectorSpace,ScalarSpace}, ::BanachSpace)
 
@@ -138,8 +146,7 @@ for T ∈ (:Ell1, :Ell2, :EllInf)
     @eval begin
         norm(a::Sequence, X::$T) = _norm(a, X)
 
-        opnorm(A::LinearOperator{<:VectorSpace,ScalarSpace}, X::$T) =
-            _norm_dual(Sequence(domain(A), vec(coefficients(A))), X)
+        opnorm(A::LinearOperator{<:VectorSpace,ScalarSpace}, X::$T, ::BanachSpace) = _norm_dual(Sequence(domain(A), vec(coefficients(A))), X)
     end
 end
 
@@ -386,9 +393,3 @@ function norm(a::InfiniteSequence, X::BanachSpace = banachspace(a))
     return min(norm(sequence(a), X) + total_error(a), a.full_norm)
 end
 
-_issubspace(::BanachSpace, ::BanachSpace) = false
-_issubspace(::Ell1{IdentityWeight}, ::Ell1{IdentityWeight}) = true
-_issubspace(X::Ell1{<:GeometricWeight}, Y::Ell1{<:GeometricWeight}) = rate(X) ≥ rate(Y)
-_issubspace(X::Ell1{<:GeometricWeight}, ::Ell1{IdentityWeight}) = rate(X) ≥ 1
-_issubspace(::Ell1{IdentityWeight}, Y::Ell1{<:GeometricWeight}) = 1 == rate(Y) # for geometric weight, `rate ≥ 1` is enforced
-_issubspace(X::Ell1{<:NTuple{N,Weight}}, Y::Ell1{<:NTuple{N,Weight}}) where {N} = mapreduce((u, w) -> _issubspace(Ell1(u), Ell1(w)), &, weight(X), weight(Y))

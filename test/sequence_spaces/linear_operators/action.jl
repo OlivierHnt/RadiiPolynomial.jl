@@ -130,4 +130,28 @@
         @test complex(A) * complex(a) == Sequence(𝒯₁, ComplexF64[50.0, 110.0])
     end
 
+    @testset "functional" begin
+        ξ = Sequence(Fourier(1, 1.0), [1.0 + 2.0im, 0.5 + 0.0im, 1.0 - 2.0im])
+        a = Sequence(Fourier(2, 1.0), complex.(collect(1.0:5.0)))
+        ℓ = ξ'
+        @test codomain(ℓ) == ScalarSpace()
+        @test ℓ * a == Sequence(ScalarSpace(), [sum(conj(ξ[k]) * a[k] for k ∈ -1:1)])
+        # symmetric domain against a plain space
+        ℓ_even = Sequence(evensym(Fourier(1, 1.0)), [1.0, 2.0])'
+        @test ℓ_even * a == ℓ_even * project(a, evensym(Fourier(1, 1.0)))
+
+        # on an `InfiniteSequence`: a `Sequence`, the error meets the dual norm and is carried by the coefficient
+        X = Ell1(GeometricWeight(interval(2.0)))
+        iξ, ia = interval(ξ), InfiniteSequence(interval(a), X; total_error = interval(0.125))
+        @test iξ' * ia isa Sequence{ScalarSpace,Vector{Complex{Interval{Float64}}}}
+        v = (iξ' * ia)[1]
+        @test in_interval((ℓ * a)[1], v)
+        @test radius(real(v)) ≥ sup(opnorm(iξ', X)) * 0.125
+        # a sequence enclosed by `ia`
+        x = a + Sequence(Fourier(3, 1.0), [0.001, 0.0, 0.01im, -0.02, 0.0, 0.0, 0.001])
+        @test sup(norm(interval(x - a), X)) ≤ 0.125
+        @test in_interval((ℓ * x)[1], v)
+
+    end
+
 end

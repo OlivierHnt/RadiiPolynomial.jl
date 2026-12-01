@@ -55,6 +55,13 @@ function Base.:*(A::LinearOperator, b::InfiniteSequence)
     return InfiniteSequence(A * sequence(b), X; total_error = opnorm(A, X) * total_error(b))
 end
 
+# a functional has no tail: the error is carried by the coefficient
+function Base.:*(A::LinearOperator{<:VectorSpace,ScalarSpace}, b::InfiniteSequence)
+    X = banachspace(b)
+    c = A * sequence(b)
+    return Sequence(space(c), [interval(c[1], opnorm(A, X) * total_error(b); format = :midpoint)])
+end
+
 mul!(c::Sequence, A::LinearOperator, b::AbstractSequence, α::Number, β::Number) =
     mul!(c, A, project(b, domain(A)), α, β)
 

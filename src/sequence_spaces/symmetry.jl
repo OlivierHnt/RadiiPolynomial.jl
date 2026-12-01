@@ -368,6 +368,7 @@ end
 indices(s::SymmetricSpace) = s.indices
 
 order(s::SymmetricSpace) = order(desymmetrize(s))
+oforder(s::SymmetricSpace, n) = SymmetricSpace(oforder(desymmetrize(s), n), symmetry(s))
 frequency(s::SymmetricSpace) = frequency(desymmetrize(s))
 
 Base.:(==)(s₁::SymmetricSpace, s₂::SymmetricSpace) = (desymmetrize(s₁) == desymmetrize(s₂)) & (symmetry(s₁) == symmetry(s₂))

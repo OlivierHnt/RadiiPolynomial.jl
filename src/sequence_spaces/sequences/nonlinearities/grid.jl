@@ -6,13 +6,6 @@ _isguaranteed(a::InfiniteSequence) = all(isguaranteed, sequence(a)) & isguarante
 _mag(x::Union{Interval,Complex{<:Interval}}) = mag(x)
 _mag(x) = abs(x)
 
-_oforder(::Taylor, n::Int) = Taylor(n)
-_oforder(::Chebyshev, n::Int) = Chebyshev(n)
-_oforder(s::Fourier, n::Int) = Fourier(n, frequency(s))
-_oforder(s::TensorSpace, n::Tuple) = TensorSpace(map(_oforder, spaces(s), n))
-_oforder(s::BaseSpace, n::Tuple{Int}) = _oforder(s, n[1])
-_oforder(s::SymmetricSpace, n) = SymmetricSpace(_oforder(desymmetrize(s), n), symmetry(s))
-
 # grid of the contour constant and of the analyticity sweep: doubled, to halve the arcs enclosing f ∘ a
 _oversampled_grid_size(s::SequenceSpace) = fast_grid_size(2 .* grid_size(s), s)
 _oversampled_fft_size(s::SequenceSpace) = _full_fft_size(_oversampled_grid_size(s), s)
@@ -37,7 +30,7 @@ function _resolve(evaluate, s::SequenceSpace)
     N = max.(Tuple(order(s)), 8)
     tails_prev = map(_ -> Inf, N)
     while true
-        c = evaluate(_oforder(s, N))
+        c = evaluate(oforder(s, N))
         tails = _tails(c)
         small = sqrt(eps(one(_magnitude(c)))) * _magnitude(c)
         done = (tails .≤ _noise_floor(c)) .| ((tails .> tails_prev ./ 4) .& (tails .≤ small)) .| (N .≥ 2^12)

@@ -66,10 +66,10 @@ function (nl::Nonlinearity)(a::InfiniteSequence; codomain::Union{Nothing,Sequenc
     total_err = finite_err + tail_err + pert
 
     if any(N_v .< 0) # nothing is kept: every index is in the tail
-        c = zeros(eltype(c), _oforder(space(c), max.(N_v, 0)))
+        c = zeros(eltype(c), oforder(space(c), max.(N_v, 0)))
         finite_err = tail_err
     elseif N_v != Tuple(order(c))
-        c = project(c, _oforder(space(c), N_v))
+        c = project(c, oforder(space(c), N_v))
     end
 
     return InfiniteSequence(c, banachspace(a);

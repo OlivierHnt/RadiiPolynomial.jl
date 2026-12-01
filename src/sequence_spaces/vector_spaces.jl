@@ -228,6 +228,9 @@ _lastindex(s::TensorSpace) = map(_lastindex, s.spaces)
 order(s::TensorSpace) = map(order, s.spaces)
 order(s::TensorSpace, i::Int) = order(s.spaces[i])
 
+oforder(s::TensorSpace{<:NTuple{N,BaseSpace}}, n::NTuple{N,Int}) where {N} = TensorSpace(map(oforder, s.spaces, n))
+oforder(s::BaseSpace, n::Tuple{Int}) = oforder(s, n[1])
+
 frequency(s::TensorSpace) = map(frequency, s.spaces)
 frequency(s::TensorSpace, i::Int) = frequency(s.spaces[i])
 
@@ -368,6 +371,8 @@ end
 
 order(s::Taylor) = s.order
 
+oforder(::Taylor, n::Int) = Taylor(n)
+
 Base.:(==)(s₁::Taylor, s₂::Taylor) = s₁.order == s₂.order
 Base.issubset(s₁::Taylor, s₂::Taylor) = s₁.order ≤ s₂.order
 Base.intersect(s₁::Taylor, s₂::Taylor) = Taylor(min(s₁.order, s₂.order))
@@ -435,6 +440,8 @@ end
 Fourier(order::Int, frequency::T) where {T<:Real} = Fourier{T}(order, frequency)
 
 order(s::Fourier) = s.order
+
+oforder(s::Fourier, n::Int) = Fourier(n, s.frequency)
 
 frequency(s::Fourier) = s.frequency
 
@@ -514,6 +521,8 @@ struct Chebyshev <: BaseSpace
 end
 
 order(s::Chebyshev) = s.order
+
+oforder(::Chebyshev, n::Int) = Chebyshev(n)
 
 Base.:(==)(s₁::Chebyshev, s₂::Chebyshev) = s₁.order == s₂.order
 Base.issubset(s₁::Chebyshev, s₂::Chebyshev) = s₁.order ≤ s₂.order

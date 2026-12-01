@@ -105,6 +105,9 @@
         @test promote_type(Fourier{Float64}, Fourier{Int}) == Fourier{Float64}
         ℱ₂I = interval(ℱ₂)
         @test order(ℱ₂I) == 2
+        @test oforder(ℱ₂I, 4) == Fourier(4, frequency(ℱ₂I))
+        @test oforder(Taylor(2), 4) == Taylor(4)
+        @test oforder(Chebyshev(2), (4,)) == Chebyshev(4)
         @test frequency(ℱ₂I) isa Interval
         @test interval(Float64, ℱ₂) == ℱ₂I == Fourier(2, interval(1.0))
     end
@@ -141,6 +144,9 @@
         @test RadiiPolynomial._findposition(:, 𝑇) == Colon()
         @test order(𝑇) == (2, 2, 2)
         @test order(𝑇, 1) == 2
+        @test order(oforder(𝑇, (1, 3, 0))) == (1, 3, 0)
+        @test oforder(𝑇, order(𝑇)) == 𝑇
+        @test_throws MethodError oforder(𝑇, (1, 3))
         @test_throws MethodError frequency(𝑇) # only the Fourier factor carries a frequency
         @test frequency(𝑇, 2) == 1.0
         @test RadiiPolynomial._iscompatible(𝑇, Taylor(5) ⊗ Fourier(2, 1.0) ⊗ Chebyshev(5))

@@ -25,7 +25,7 @@ include("sequence_spaces/vector_spaces.jl")
     export VectorSpace, UndefSpace, ScalarSpace, SequenceSpace, BaseSpace,
         TensorSpace, ⊗, TensorIndices, Taylor, Fourier, Chebyshev,
         CartesianSpace, CartesianPower, CartesianProduct, ×,
-        order, frequency, space, spaces, dimension, dimensions,
+        order, oforder, frequency, space, spaces, dimension, dimensions,
         indices, nspaces
 include("sequence_spaces/symmetry.jl")
     export LatticeAut, Cocycle, GroupElement, Group, elements, SymmetricSpace, symmetry, desymmetrize,

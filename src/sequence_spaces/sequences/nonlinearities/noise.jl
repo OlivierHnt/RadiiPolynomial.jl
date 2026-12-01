@@ -51,7 +51,7 @@ function _noise_trim(c::Sequence, ::NoiseFloor)
     floor = _noise_floor(c)
     N = Tuple(order(space(c)))
     M = ntuple(i -> maximum(k -> ifelse(abs(mid(c[k])) > floor, abs(Tuple(k)[i]), 0), indices(space(c))), length(N))
-    return M == N ? c : project(c, _oforder(space(c), M))
+    return M == N ? c : project(c, oforder(space(c), M))
 end
 
 # Banach rounding: a coefficient whose ceiling is below one ulp of the scale becomes [-ceiling, ceiling]

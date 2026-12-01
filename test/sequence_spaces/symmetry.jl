@@ -220,6 +220,7 @@
         @test indices(SymmetricSpace(s)) == indices(s)
 
         seven = evensym(s)
+        @test oforder(seven, 6) == evensym(Fourier(6, 1.0))
         sodd = oddsym(s)
         @test SymmetricSpace(seven) === seven
         @test issubset(seven, SymmetricSpace(s))

@@ -201,10 +201,25 @@
     end
 
     @testset "InfiniteSequence error propagation" begin
-        factors = (RadiiPolynomial._derivative_finite_error, RadiiPolynomial._derivative_cross_error,
-                   RadiiPolynomial._derivative_tail_error, RadiiPolynomial._derivative_total_error)
+        # the factors take the type of the errors
+        factors = map(f -> ((X, s, p) -> f(Float64, X, s, p)), (RadiiPolynomial._derivative_finite_error, RadiiPolynomial._derivative_cross_error,
+                   RadiiPolynomial._derivative_tail_error, RadiiPolynomial._derivative_total_error))
         finite, cross, tail, total = factors
         X = Ell1(GeometricWeight(2.0))
+
+        # the identity weight has the error factors of the geometric weight of rate 1: the derivative is
+        # bounded in the directions that are not differentiated only
+        let s = Taylor(1) ⊗ Chebyshev(3)
+            errors(Y, α) = (r = differentiate(InfiniteSequence(ones(s), Y; finite_error = 0.5, tail_error = 0.25, total_error = 0.75), α);
+                            (finite_error(r), tail_error(r), total_error(r)))
+            @test errors(Ell1((IdentityWeight(), GeometricWeight(2.0))), (0, 1)) == errors(Ell1((GeometricWeight(1.0), GeometricWeight(2.0))), (0, 1))
+            @test errors(Ell1(), (0, 0)) == errors(Ell1((GeometricWeight(1.0), GeometricWeight(1.0))), (0, 0)) == (0.5, 0.25, 0.75)
+            @test_throws DomainError errors(Ell1((IdentityWeight(), GeometricWeight(2.0))), (1, 0))
+            @test_throws DomainError errors(Ell1(), (0, 1))
+            @test_throws DomainError differentiate(InfiniteSequence(ones(Taylor(2)), Ell1(); total_error = 0.1))
+            r = differentiate(InfiniteSequence(ones(Interval{Float64}, s), Ell1((IdentityWeight(), GeometricWeight(interval(2.0)))); total_error = interval(0.1)), (0, 1))
+            @test isguaranteed(total_error(r))
+        end
         X² = Ell1((GeometricWeight(2.0), GeometricWeight(2.0)))
 
         # Taylor: finite max_{α≤k≤N} k!/(k-α)! ν⁻ᵏ, tail sup_{k>N}, total sup_{k≥α}

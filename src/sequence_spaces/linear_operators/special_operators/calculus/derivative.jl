@@ -431,20 +431,20 @@ function differentiate(a::InfiniteSequence, α::Union{Int,Tuple{Vararg{Int}}}=1)
     fe = finite_error(a)
     te = tail_error(a)
     to = total_error(a)
-    new_finite = (_safe_iszero(fe) ? zero(fe) : _derivative_finite_error(X, s, α) * fe) +
-                 (_safe_iszero(te) ? zero(te) : _derivative_cross_error(X, s, α)  * te)
-    new_tail   = _safe_iszero(te) ? te : _derivative_tail_error(X, s, α) * te
-    new_total  = _safe_iszero(to) ? to : _derivative_total_error(X, s, α) * to
+    new_finite = (_safe_iszero(fe) ? zero(fe) : _derivative_finite_error(typeof(to), X, s, α) * fe) +
+                 (_safe_iszero(te) ? zero(te) : _derivative_cross_error(typeof(to), X, s, α)  * te)
+    new_tail   = _safe_iszero(te) ? te : _derivative_tail_error(typeof(to), X, s, α) * te
+    new_total  = _safe_iszero(to) ? to : _derivative_total_error(typeof(to), X, s, α) * to
     # the constructor already stores min(new_finite + new_tail, new_total) as the total error
     return _infinite_sequence(c, new_finite, new_tail, new_total, Ell1())
 end
 
 #-
 
-function _derivative_tail_error(X::Ell1{<:NTuple{N,Weight}}, s::TensorSpace{<:NTuple{N,BaseSpace}}, α::NTuple{N,Int}) where {N}
-    tails   = map((wᵢ, sᵢ, αᵢ) -> _derivative_tail_error(Ell1(wᵢ), sᵢ, αᵢ), weight(X), spaces(s), α)
-    crosses = map((wᵢ, sᵢ, αᵢ) -> _derivative_cross_error(Ell1(wᵢ), sᵢ, αᵢ), weight(X), spaces(s), α)
-    totals  = map((wᵢ, sᵢ, αᵢ) -> _derivative_total_error(Ell1(wᵢ), sᵢ, αᵢ), weight(X), spaces(s), α)
+function _derivative_tail_error(::Type{T}, X::Ell1{<:NTuple{N,Weight}}, s::TensorSpace{<:NTuple{N,BaseSpace}}, α::NTuple{N,Int}) where {T,N}
+    tails   = map((wᵢ, sᵢ, αᵢ) -> _derivative_tail_error(T, Ell1(wᵢ), sᵢ, αᵢ), weight(X), spaces(s), α)
+    crosses = map((wᵢ, sᵢ, αᵢ) -> _derivative_cross_error(T, Ell1(wᵢ), sᵢ, αᵢ), weight(X), spaces(s), α)
+    totals  = map((wᵢ, sᵢ, αᵢ) -> _derivative_total_error(T, Ell1(wᵢ), sᵢ, αᵢ), weight(X), spaces(s), α)
     return _box_complement_factor(tails .+ crosses, totals)
 end
 
@@ -454,14 +454,14 @@ _box_complement_factor(tails::NTuple{N,Any}, totals::NTuple{N,Any}) where {N} =
 _prod_except(t::NTuple{N,Any}, i::Int) where {N} =
     prod(ntuple(l -> ifelse(l == i, one(t[l]), t[l]), Val(N)))
 
-function _derivative_tail_error(X::Ell1{<:GeometricWeight}, s::Taylor, α::Int)
-    α == 0 && return one(rate(X))
-    return _geom_kfact_sup(rate(X), α, order(s))
+function _derivative_tail_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Taylor, α::Int) where {T}
+    α == 0 && return one(_geometric_rate(T, X))
+    return _geom_kfact_sup(_geometric_rate(T, X), α, order(s))
 end
 
-function _derivative_tail_error(X::Ell1{<:GeometricWeight}, s::Fourier, α::Int)
-    α == 0 && return one(rate(X))
-    ν = rate(X)
+function _derivative_tail_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Fourier, α::Int) where {T}
+    α == 0 && return one(_geometric_rate(T, X))
+    ν = _geometric_rate(T, X)
     ω = abs(frequency(s)) * one(ν)
     return _geom_pow_sup(ν, ω, α, order(s) + 1)
 end
@@ -524,9 +524,9 @@ end
    norms j·b_N(j)/νʲ and j·(j-b_N(j))/νʲ. =#
 _cheb_b(N::Int, j::Int) = j - 2 * cld(j - max(1, N), 2)
 
-function _derivative_tail_error(X::Ell1{<:GeometricWeight}, s::Chebyshev, α::Int)
-    α == 0 && return one(rate(X))
-    ν = rate(X)
+function _derivative_tail_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Chebyshev, α::Int) where {T}
+    α == 0 && return one(_geometric_rate(T, X))
+    ν = _geometric_rate(T, X)
     N = order(s)
     α == 1 || return _cheb_geom_sup(j -> _cheb_derivative_column(ν, α, j, max(0, N-α)+1:j-α),
                                     j -> _cheb_derivative_column(ν, α, j), N + 1, _cheb_env_peak(ν, α))
@@ -597,12 +597,12 @@ end
 
 #-
 
-_derivative_finite_error(X::Ell1{<:NTuple{N,Weight}}, s::TensorSpace{<:NTuple{N,BaseSpace}}, α::NTuple{N,Int}) where {N} =
-    mapreduce((wᵢ, sᵢ, αᵢ) -> _derivative_finite_error(Ell1(wᵢ), sᵢ, αᵢ), *, weight(X), spaces(s), α)
+_derivative_finite_error(::Type{T}, X::Ell1{<:NTuple{N,Weight}}, s::TensorSpace{<:NTuple{N,BaseSpace}}, α::NTuple{N,Int}) where {T,N} =
+    mapreduce((wᵢ, sᵢ, αᵢ) -> _derivative_finite_error(T, Ell1(wᵢ), sᵢ, αᵢ), *, weight(X), spaces(s), α)
 
-function _derivative_finite_error(X::Ell1{<:GeometricWeight}, s::Taylor, α::Int)
-    α == 0 && return one(rate(X))
-    ν = rate(X)
+function _derivative_finite_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Taylor, α::Int) where {T}
+    α == 0 && return one(_geometric_rate(T, X))
+    ν = _geometric_rate(T, X)
     factα = one(ν)
     for k ∈ 1:α
         factα = exact(k) * factα
@@ -619,9 +619,9 @@ function _derivative_finite_error(X::Ell1{<:GeometricWeight}, s::Taylor, α::Int
     return cur
 end
 
-function _derivative_finite_error(X::Ell1{<:GeometricWeight}, s::Fourier, α::Int)
-    α == 0 && return one(rate(X))
-    ν = rate(X)
+function _derivative_finite_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Fourier, α::Int) where {T}
+    α == 0 && return one(_geometric_rate(T, X))
+    ν = _geometric_rate(T, X)
     ω = abs(frequency(s)) * one(ν)
     N = order(s)
     N == 0 && return zero(ν)
@@ -632,9 +632,9 @@ function _derivative_finite_error(X::Ell1{<:GeometricWeight}, s::Fourier, α::In
     return cur
 end
 
-function _derivative_finite_error(X::Ell1{<:GeometricWeight}, s::Chebyshev, α::Int)
-    α == 0 && return one(rate(X))
-    ν = rate(X)
+function _derivative_finite_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Chebyshev, α::Int) where {T}
+    α == 0 && return one(_geometric_rate(T, X))
+    ν = _geometric_rate(T, X)
     N = order(s)
     N < α && return zero(ν) # the head columns are j < α and Dᵅ e_j = 0
     cur = _cheb_derivative_column(ν, α, α) # j = α
@@ -664,12 +664,12 @@ function _cheb_cross_env_peak(ν, α::Int)
     return max(α, ceil(Int, sup(exact(α - 2) + exact(2α - 1) * ν / (ν - exact(1)))))
 end
 
-_derivative_cross_error(X::Ell1{<:GeometricWeight}, ::Taylor, ::Int) = zero(rate(X))
-_derivative_cross_error(X::Ell1{<:GeometricWeight}, ::Fourier, ::Int) = zero(rate(X))
+_derivative_cross_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, ::Taylor, ::Int) where {T} = zero(_geometric_rate(T, X))
+_derivative_cross_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, ::Fourier, ::Int) where {T} = zero(_geometric_rate(T, X))
 
-function _derivative_cross_error(X::Ell1{<:GeometricWeight}, s::Chebyshev, α::Int)
-    α == 0 && return zero(rate(X))
-    ν = rate(X)
+function _derivative_cross_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Chebyshev, α::Int) where {T}
+    α == 0 && return zero(_geometric_rate(T, X))
+    ν = _geometric_rate(T, X)
     N = order(s)
     α == 1 || return _cheb_geom_sup(j -> _cheb_derivative_column(ν, α, j, 0:max(0, N-α)),
                                     j -> _cheb_derivative_cross_envelope(ν, α, max(0, N-α), j), N + 1,
@@ -679,29 +679,37 @@ function _derivative_cross_error(X::Ell1{<:GeometricWeight}, s::Chebyshev, α::I
                           j -> exact(j * max(1, N)) / ν ^ exact(j), N + 1, _cheb_env_peak(ν))
 end
 
-_derivative_cross_error(X::Ell1{<:NTuple{N,Weight}}, s::TensorSpace{<:NTuple{N,BaseSpace}}, α::NTuple{N,Int}) where {N} =
-    _box_complement_factor(map((wᵢ, sᵢ, αᵢ) -> _derivative_cross_error(Ell1(wᵢ), sᵢ, αᵢ), weight(X), spaces(s), α),
-                           map((wᵢ, sᵢ, αᵢ) -> max(_derivative_finite_error(Ell1(wᵢ), sᵢ, αᵢ),
-                                                   _derivative_cross_error(Ell1(wᵢ), sᵢ, αᵢ)), weight(X), spaces(s), α))
+_derivative_cross_error(::Type{T}, X::Ell1{<:NTuple{N,Weight}}, s::TensorSpace{<:NTuple{N,BaseSpace}}, α::NTuple{N,Int}) where {T,N} =
+    _box_complement_factor(map((wᵢ, sᵢ, αᵢ) -> _derivative_cross_error(T, Ell1(wᵢ), sᵢ, αᵢ), weight(X), spaces(s), α),
+                           map((wᵢ, sᵢ, αᵢ) -> max(_derivative_finite_error(T, Ell1(wᵢ), sᵢ, αᵢ),
+                                                   _derivative_cross_error(T, Ell1(wᵢ), sᵢ, αᵢ)), weight(X), spaces(s), α))
 
 #-
 
-_derivative_total_error(X::Ell1{<:NTuple{N,Weight}}, s::TensorSpace{<:NTuple{N,BaseSpace}}, α::NTuple{N,Int}) where {N} =
-    mapreduce((wᵢ, sᵢ, αᵢ) -> _derivative_total_error(Ell1(wᵢ), sᵢ, αᵢ), *, weight(X), spaces(s), α)
+_derivative_total_error(::Type{T}, X::Ell1{<:NTuple{N,Weight}}, s::TensorSpace{<:NTuple{N,BaseSpace}}, α::NTuple{N,Int}) where {T,N} =
+    mapreduce((wᵢ, sᵢ, αᵢ) -> _derivative_total_error(T, Ell1(wᵢ), sᵢ, αᵢ), *, weight(X), spaces(s), α)
 
-_derivative_total_error(X::Ell1{<:GeometricWeight}, ::Taylor, α::Int) =
-    α == 0 ? one(rate(X)) : _geom_kfact_sup(rate(X), α, α - 1)
+_derivative_total_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, ::Taylor, α::Int) where {T} =
+    α == 0 ? one(_geometric_rate(T, X)) : _geom_kfact_sup(_geometric_rate(T, X), α, α - 1)
 
-function _derivative_total_error(X::Ell1{<:GeometricWeight}, s::Fourier, α::Int)
-    α == 0 && return one(rate(X))
-    ν = rate(X)
+function _derivative_total_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Fourier, α::Int) where {T}
+    α == 0 && return one(_geometric_rate(T, X))
+    ν = _geometric_rate(T, X)
     ω = abs(frequency(s)) * one(ν)
     return _geom_pow_sup(ν, ω, α, 1)
 end
 
-function _derivative_total_error(X::Ell1{<:GeometricWeight}, s::Chebyshev, α::Int)
-    α == 0 && return one(rate(X))
-    ν = rate(X)
+function _derivative_total_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Chebyshev, α::Int) where {T}
+    α == 0 && return one(_geometric_rate(T, X))
+    ν = _geometric_rate(T, X)
     return _cheb_geom_sup(j -> _cheb_derivative_column(ν, α, j),
                           j -> _cheb_derivative_column(ν, α, j), α, _cheb_env_peak(ν, α))
+end
+
+#-
+
+# a single identity weight stands for every direction of a tensor space
+for f ∈ (:_derivative_finite_error, :_derivative_cross_error, :_derivative_tail_error, :_derivative_total_error)
+    @eval $f(::Type{T}, ::Ell1{IdentityWeight}, s::TensorSpace{<:NTuple{N,BaseSpace}}, α::NTuple{N,Int}) where {T,N} =
+        $f(T, Ell1(ntuple(_ -> IdentityWeight(), Val(N))), s, α)
 end

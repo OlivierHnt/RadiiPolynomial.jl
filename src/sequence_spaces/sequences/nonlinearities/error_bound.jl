@@ -54,8 +54,27 @@ _contour_radii(::Fourier, ν) = (ν, inv(ν))
 _contour_radii(::BaseSpace, ν) = (ν,)
 
 # mean of |f ∘ a| over the polycircle of radii μ
-function _contour(f, a, μ::Tuple)
-    A = _radius_grid(a, μ, _oversampled_fft_size(space(a)))
+_contour(f, a, μ::Tuple) = _contour_mean(f, a, μ, _oversampled_fft_size(space(a)))
+
+# with interval radii, every grid encloses the mean. The grid of the input need not resolve f ∘ a, least of
+# all near a singularity of f: the arcs are halved, in the direction where a varies the most along them,
+# while this halves the enclosure
+function _contour(f, a, μ::Tuple{Vararg{Interval}})
+    sz = _oversampled_fft_size(space(a))
+    C = _contour_mean(f, a, μ, sz)
+    drift = _angular_drift(a, μ)
+    while 2 * prod(sz) ≤ _MAX_REFINED_GRID
+        i = argmax(drift ./ sz)
+        sz = Base.setindex(sz, 2 * sz[i], i)
+        C_new = _contour_mean(f, a, μ, sz)
+        2 * sup(C_new) > sup(C) && return min(C, C_new)
+        C = C_new
+    end
+    return C
+end
+
+function _contour_mean(f, a, μ::Tuple, sz)
+    A = _radius_grid(a, μ, sz)
     return sum(abs ∘ f, A) / exact(length(A))
 end
 

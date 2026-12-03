@@ -455,6 +455,29 @@ end
         @test charge ≈ 4 * 0.3^20
     end
 
+    @testset "the bound does not depend on the order of the input" begin
+        # g′ of the Mackey-Glass nonlinearity: poles close to the image of the Bernstein ellipse
+        p = interval(193) / interval(20)
+        nl = Nonlinearity(z -> (exact(1) - (p - exact(1)) * z^p) / (exact(1) + z^p)^2, [cispi(interval(n) / p) for n ∈ -9:2:9], interval(-Inf, 0))
+        X = ℓ¹ν(interval(1.05))
+        u(n) = InfiniteSequence(Sequence(Chebyshev(n), [interval(1) ; interval(0.15) ; zeros(Interval{Float64}, n - 1)]), X)
+        # the grid of an input of order 1 has arcs too wide to enclose f ∘ a: the contour refines them
+        r₁, r₁₆ = nl(u(1)), nl(u(16))
+        @test sup(total_error(r₁)) < 1e-11
+        @test sup(total_error(r₁₆)) < 1e-11
+
+        # in two dimensions the coefficients at the rounding level are not the complement of a box
+        X² = Ell1((GeometricWeight(interval(1)), GeometricWeight(interval(1.05))))
+        function u²(n_σ)
+            c = zeros(Interval{Float64}, Taylor(n_σ) ⊗ Chebyshev(16))
+            c[(0, 0)], c[(0, 1)] = interval(1), interval(0.15)
+            n_σ ≥ 1 && ((c[(1, 0)], c[(1, 1)]) = (interval(0.003), interval(0.0015)))
+            return InfiniteSequence(c, X²)
+        end
+        @test sup(total_error(nl(u²(0)))) < 1e-10 # constant in σ
+        @test sup(total_error(nl(u²(1)))) < 1e-9
+    end
+
     @testset "InfiniteSequence: coefficients below the noise floor belong to the tail" begin
         K = 50
         a = InfiniteSequence(Sequence(Taylor(K), interval.([5.0^-k for k ∈ 0:K])), ℓ¹ν(1.0))

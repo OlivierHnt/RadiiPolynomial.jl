@@ -4,18 +4,49 @@
 function _check_branch_cut_poles(nl::Nonlinearity, a::Sequence, ν::Tuple, image_radius)
     _isentire(nl) && return true
     s = space(a)
-    # the smallest box is at most 1 / max(maximum(fft_size(s)), 64) of the range in each direction
-    depth = ceil(Int, log2(max(maximum(fft_size(s)), 64)))
-    return _sweep(nl, a, _radii_box(s, ν), image_radius, _oversampled_fft_size(s), depth)
+    # the smallest box is at most 1 / max(maximum(fft_size(s)), 64) of the range in each direction, once the
+    # arcs have been halved as many times
+    depth = (length(ν) + 1) * ceil(Int, log2(max(maximum(fft_size(s)), 64)))
+    return _sweep(nl, a, _radii_box(s, ν), image_radius, _oversampled_fft_size(s), _angular_drift(a, ν), depth)
 end
 
-# the box of the radii is checked as a whole, and bisected only where the check fails
-function _sweep(nl::Nonlinearity, a::Sequence, r::Tuple, image_radius, sz, depth)
+# the box of the radii is checked as a whole. Where the check fails, the enclosure of the image is refined
+# where a varies the most: the radii of a direction are bisected, or its arcs halved, since the grid of the
+# input need not resolve its image
+function _sweep(nl::Nonlinearity, a::Sequence, r::Tuple, image_radius, sz, drift, depth)
     _check_box(nl, a, r, image_radius, sz) && return true
-    halves = map(_halves, r)
-    (depth == 0 || all(h -> length(h) == 1, halves)) && return false
-    return all(h -> _sweep(nl, a, h, image_radius, sz, depth - 1), Iterators.product(halves...))
+    depth == 0 && return false
+    radial = drift .* map(_relative_width, r)
+    angular = 2 * prod(sz) ≤ _MAX_REFINED_GRID ? 2π .* drift ./ sz : zero.(drift)
+    i, j = argmax(radial), argmax(angular)
+    if radial[i] ≥ angular[j]
+        halves = _halves(r[i])
+        length(halves) == 1 && return false
+        return all(h -> _sweep(nl, a, Base.setindex(r, h, i), image_radius, sz, drift, depth - 1), halves)
+    else
+        return _sweep(nl, a, r, image_radius, Base.setindex(sz, 2 * sz[j], j), drift, depth - 1)
+    end
 end
+
+# largest grid reached by halving arcs
+const _MAX_REFINED_GRID = 2^13
+
+_relative_width(r::Interval) = diam(r) / sup(r)
+_relative_width((r₁, r₂)::Tuple) = (r₂ - r₁) / r₂
+
+# Σₖ |aₖ| |kᵢ| ∏ⱼ μⱼ^|kⱼ|, bounding the derivative of a in the angle of each direction, within the radii μ
+function _angular_drift(a::Sequence, μ::Tuple)
+    r = map(_drift_radius, _directions(space(a)), μ)
+    drift = map(zero, r)
+    for k ∈ indices(space(a))
+        κ = abs.(Tuple(k))
+        drift = drift .+ (_mag(a[k]) * prod(r .^ κ)) .* κ
+    end
+    return drift
+end
+
+_drift_radius(::BaseSpace, μ) = float(_mag(μ))
+_drift_radius(::Fourier, μ) = max(float(_mag(μ)), _mag(inv(μ))) # negative modes
 
 # the outer half first: this is where the check is the most likely to fail
 _halves(r::Interval) = filter(!isempty_interval, reverse(bisect(r)))

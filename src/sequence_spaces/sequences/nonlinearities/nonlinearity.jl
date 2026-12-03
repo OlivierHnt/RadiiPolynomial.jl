@@ -46,7 +46,7 @@ function (nl::Nonlinearity)(a::InfiniteSequence; codomain::Union{Nothing,Sequenc
     seq_a = _maybe_desym(sequence(a)) # the bound is computed on the full lattice
     ε = total_error(a)
 
-    ν = _analyticity_rate(real(eltype(a)), banachspace(a))
+    ν = _analyticity_rate(real(eltype(a)), banachspace(a), space(seq_a))
 
     ρ = _safe_iszero(ε) ? ε : exact(1) + ε # any ρ > ε is valid, with the bound ε M / (ρ - ε); here ρ - ε = 1
 
@@ -78,7 +78,9 @@ function (nl::Nonlinearity)(a::InfiniteSequence; codomain::Union{Nothing,Sequenc
 end
 
 # one rate per direction
-_analyticity_rate(::Type{T}, X::BanachSpace) where {T} = Tuple(_analyticity_rate(T, weight(X)))
+_analyticity_rate(::Type{T}, X::BanachSpace, ::SequenceSpace) where {T} = Tuple(_analyticity_rate(T, weight(X)))
+# a single identity weight stands for every direction of a tensor space
+_analyticity_rate(::Type{T}, ::Ell1{IdentityWeight}, ::TensorSpace{<:NTuple{N,BaseSpace}}) where {T,N} = ntuple(_ -> one(T), Val(N))
 _analyticity_rate(::Type{T}, w::Tuple{Vararg{Weight}}) where {T} = map(wᵢ -> _analyticity_rate(T, wᵢ), w)
 _analyticity_rate(::Type{T}, w::Union{IdentityWeight,GeometricWeight}) where {T} = convert(T, _geometric_rate(T, w))
 _analyticity_rate(::Type, w::Weight) = throw(ArgumentError("analyticity check requires a geometric weight, i.e. ω_k = ν^{|k|}; got $(_prettystring(w))"))

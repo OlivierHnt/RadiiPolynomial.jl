@@ -342,6 +342,11 @@ end
         # the identity weight is the rate ν = 1
         @test isfinite(sup(total_error(exp(InfiniteSequence(seqT, Ell1())))))
         @test isfinite(sup(total_error(exp(InfiniteSequence(Sequence(Chebyshev(3), coefficients(seqT)), Ell1())))))
+        # in every direction of a tensor space, as with one identity weight per direction
+        seq² = Sequence(Taylor(1) ⊗ Chebyshev(1), interval.([1.0, 0.1, 0.1, 0.01]))
+        r, r² = exp(InfiniteSequence(seq², Ell1())), exp(InfiniteSequence(seq², Ell1(IdentityWeight(), IdentityWeight())))
+        @test isfinite(sup(total_error(r))) && banachspace(r) == Ell1()
+        @test sup(total_error(r)) == sup(total_error(r²)) && all(isequal_interval.(coefficients(sequence(r)), coefficients(sequence(r²))))
 
         seqF = Sequence(Fourier(3, 1.0), interval.([0.001, 0.01, 0.1, 1.0, 0.1, 0.01, 0.001]))
         @test_throws ArgumentError exp(InfiniteSequence(seqF, Ell1(BesselWeight(interval(2.0)))))

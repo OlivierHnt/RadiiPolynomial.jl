@@ -43,10 +43,10 @@ _scale(e::BanachCeiling) = e.bound
 _ceiling(e::CauchyCeiling, ::SequenceSpace, k) = e.C / prod(e.μ .^ abs.(k))
 _ceiling(e::BanachCeiling, s::SequenceSpace, k) = _coefficient_bound(e.X, e.bound, _getindex(weight(e.X), s, k))
 
-# noise above a ceiling is clamped to it in a `Sequence`, and left to the tail, of decay ρ, in an
-# `InfiniteSequence`
+# noise above a ceiling is clamped to it in a `Sequence`; in an `InfiniteSequence` it is replaced by the box
+# of its ceiling, the weighted ceiling having the decay ρ
 struct ClampCoefficients end
-struct ChargeTail{R<:Tuple}
+struct EncloseNoise{R<:Tuple}
     ρ :: R
 end
 
@@ -73,33 +73,40 @@ function _noise_trim!(c::Sequence, e::NoiseCeiling, ::ClampCoefficients)
     return c
 end
 
-# the order of the box |kᵢ| ≤ Nᵢ leaving out the noise at the smallest tail
-function _noise_trim(c::Sequence, e::NoiseCeiling, tail::ChargeTail)
+# the order of the smallest box |kᵢ| ≤ Nᵢ keeping every coefficient below its ceiling, and the sum over the
+# noise of this box of wₖ ∏ ρᵢ^|kᵢ|, with wₖ the weight of the index k without decay. The box is not chosen
+# to leave out the noise: past one dimension, the noise is not the complement of a box
+function _noise_trim(c::Sequence, e::NoiseCeiling, enclose::EncloseNoise)
     s = space(c)
-    N = Tuple(order(s))
-    noise = [Tuple(k) for k ∈ indices(s) if _mag(c[k]) > _mag(_ceiling(e, s, k))]
-    return isempty(noise) ? N : _least_tail_box(noise, N, tail.ρ)
-end
-
-# every order of the first directions is tried; the last direction takes the largest order leaving out
-# the noise they keep
-function _least_tail_box(noise, N::NTuple{D,Int}, ρ::NTuple{D}) where {D}
-    tail(box) = _prod_with_one_of(map(_geometric_box, ρ, box), map(_geometric_tail, ρ, box))
-    best_box, best_tail = ntuple(_ -> -1, Val(D)), Inf
-    function visit(box, kept)
-        i = length(box) + 1
-        if i == D
-            b = (box..., minimum(k -> abs(k[D]) - 1, kept; init = N[D]))
-            t = tail(b)
-            if t < best_tail
-                best_box, best_tail = b, t
-            end
+    D = length(enclose.ρ)
+    N = ntuple(_ -> -1, Val(D))
+    noise = NTuple{D,Int}[]
+    for k ∈ indices(s)
+        if _isnoise(c[k], _ceiling(e, s, k))
+            push!(noise, Tuple(k))
         else
-            for Nᵢ ∈ -1:N[i]
-                visit((box..., Nᵢ), filter(k -> abs(k[i]) ≤ Nᵢ, kept))
-            end
+            N = max.(N, abs.(Tuple(k)))
         end
     end
-    visit((), noise)
-    return best_box
+    charge = zero(_index_weight(s, N) * prod(enclose.ρ))
+    for k ∈ noise
+        all(abs.(k) .≤ N) && (charge += _index_weight(s, k) * prod(enclose.ρ .^ exact.(abs.(k))))
+    end
+    return N, charge
 end
+
+_isnoise(x, ceiling) = _mag(x) > _mag(ceiling)
+
+# the true coefficient lies within its ceiling
+function _enclose_noise!(c::Sequence, e::NoiseCeiling)
+    s = space(c)
+    @inbounds for k ∈ indices(s)
+        μₖ = _ceiling(e, s, k)
+        _isnoise(c[k], μₖ) && (c[k] = _envelope_box(eltype(c), μₖ))
+    end
+    return c
+end
+
+# weight of the index k in the ℓ¹ norm without decay
+_index_weight(s::BaseSpace, k::Tuple{Int}) = _getindex(IdentityWeight(), s, k[1])
+_index_weight(s::TensorSpace{<:NTuple{N,BaseSpace}}, k::NTuple{N,Int}) where {N} = mapreduce((sᵢ, kᵢ) -> _getindex(IdentityWeight(), sᵢ, kᵢ), *, spaces(s), k)

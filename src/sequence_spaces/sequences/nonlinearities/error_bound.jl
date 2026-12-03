@@ -1,12 +1,14 @@
 # error of the grid evaluation of f ∘ a, by Cauchy's estimate on the polyannulus of radii μ
 
-# finite error, tail error, input error, and the order of the coefficients kept
+# finite error, tail error, input error, the order of the coefficients kept, their ceiling, and the norm of
+# the ceilings of the noise among them
 function _grid_error(f, a, c, ν, ε, ρ, μ, circle_points = 2^5)
     C = maximum(μᵢ -> _contour(f, a, μᵢ), _polyannulus_corners(space(a), μ))
-    N_v = _noise_trim(c, CauchyCeiling(C, μ), ChargeTail(mid.(ν) ./ mid.(μ)))
+    ceiling = CauchyCeiling(C, μ)
+    N_v, noise = _noise_trim(c, ceiling, EncloseNoise(ν ./ μ))
     finite_alias, tail_alias = _alias_and_tail(_coef_fft_size(space(c), space(a)), ν, μ, N_v)
     pert = _safe_iszero(ε) ? zero(C * tail_alias) : _perturbation_bound(f, a, ρ, ν, μ, circle_points) * ε
-    return C * finite_alias, C * tail_alias, pert, N_v
+    return C * finite_alias, C * tail_alias, pert, N_v, ceiling, C * noise
 end
 
 # ∏ νᵢ^|kᵢ| / ν̄ᵢ^|kᵢ| summed over the indices folded by the grid onto the box |kᵢ| ≤ Nᵢ, and over the

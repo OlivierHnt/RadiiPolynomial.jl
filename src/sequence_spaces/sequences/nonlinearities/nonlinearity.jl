@@ -61,14 +61,15 @@ function (nl::Nonlinearity)(a::InfiniteSequence; codomain::Union{Nothing,Sequenc
 
     ν̄ = _maybe_interval.(eltype(a), _optimize_decay(nl, c, seq_a, ν, ε, ρ))
 
-    finite_err, tail_err, pert, N_v = _grid_error(nl.f, seq_a, c, ν, ε, ρ, ν̄)
+    finite_err, tail_err, pert, N_v, ceiling, _ = _grid_error(nl.f, seq_a, c, ν, ε, ρ, ν̄)
     total_err = finite_err + tail_err + pert
 
     if any(N_v .< 0) # nothing is kept: every index is in the tail
         c = zeros(eltype(c), oforder(space(c), max.(N_v, 0)))
         finite_err = tail_err
-    elseif N_v != Tuple(order(c))
-        c = project(c, oforder(space(c), N_v))
+    else
+        N_v == Tuple(order(c)) || (c = project(c, oforder(space(c), N_v)))
+        _enclose_noise!(c, ceiling) # the noise is enclosed by its ceiling
     end
 
     return InfiniteSequence(c, banachspace(a);

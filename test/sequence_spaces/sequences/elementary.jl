@@ -419,27 +419,40 @@ end
         @test_throws AnalyticityError RadiiPolynomial._optimize_decay(nl, sequence(a), sequence(a), (interval(1.3),), total_error(a), total_error(a))
     end
 
-    @testset "the plateau sets the order of the output" begin
-        # the box of kept indices stops before the first noisy coefficient, the rest is charged to the tail
+    @testset "the noise is enclosed by its ceiling" begin
+        # the box of kept indices is the smallest keeping every coefficient below its ceiling; the noise
+        # of the box is replaced by its ceiling, of which the weighted sum is returned
         a = Sequence(Taylor(3), [1.0, 0.1, 0.01, 0.001])
         ν̄ = (2.0,)
         C = maximum(μ -> RadiiPolynomial._contour(exp, a, μ), RadiiPolynomial._polyannulus_corners(space(a), ν̄))
-        trim(c) = RadiiPolynomial._noise_trim(c, RadiiPolynomial.CauchyCeiling(C, ν̄), RadiiPolynomial.ChargeTail((1.5,) ./ ν̄))
-        # a violator at k = 2 and a quiet coefficient below the envelope at k = 3
-        @test trim(Sequence(Taylor(3), [1.0, 0.1, 3C / ν̄[1]^2, 1e-20])) == (1,)
+        ceiling = RadiiPolynomial.CauchyCeiling(C, ν̄)
+        trim(c) = RadiiPolynomial._noise_trim(c, ceiling, RadiiPolynomial.EncloseNoise((1.5,) ./ ν̄))
+        # a violator at k = 2 and a quiet coefficient below the ceiling at k = 3
+        c = Sequence(Taylor(3), [1.0, 0.1, 3C / ν̄[1]^2, 1e-20])
+        @test trim(c) == ((3,), 0.75^2)
+        # an interval coefficient becomes the box of its ceiling, a floating-point one becomes zero
+        cᵢ = RadiiPolynomial._enclose_noise!(interval.(c), ceiling)
+        @test all(isequal_interval.(coefficients(cᵢ)[[1, 2, 4]], interval.([1.0, 0.1, 1e-20])))
+        @test isequal_interval(cᵢ[2], interval(0.0, C / ν̄[1]^2; format = :midpoint))
+        @test RadiiPolynomial._enclose_noise!(c, ceiling) == Sequence(Taylor(3), [1.0, 0.1, 0.0, 1e-20])
+        # the noise past the last quiet coefficient is left to the tail
+        @test trim(Sequence(Taylor(3), [1.0, 0.1, 3C / ν̄[1]^2, 3C / ν̄[1]^3])) == ((1,), 0.0)
 
-        # a plateau reaching the constant term empties the box, which `_alias_and_tail` must still price
-        N₀ = trim(Sequence(Taylor(3), [2C, 0.0, 0.0, 0.0]))
-        @test N₀ == (-1,)
+        # noise everywhere empties the box, which `_alias_and_tail` must still price
+        N₀, charge = trim(Sequence(Taylor(1), [2C, 2C]))
+        @test N₀ == (-1,) && iszero(charge)
         finite_alias, tail_alias = RadiiPolynomial._alias_and_tail(RadiiPolynomial._coef_fft_size(Taylor(3), Taylor(3)), (1.5,), ν̄, N₀)
         @test iszero(finite_alias)
         @test isfinite(C * (finite_alias + tail_alias))
 
-        # a noisy corner coefficient of a tensor space is left out along one direction only
+        # a noisy corner coefficient of a tensor space does not shrink the box: it weighs its ceiling,
+        # with the weight 2 of a Chebyshev index in each direction
         s = Chebyshev(16) ⊗ Chebyshev(4)
         c = Sequence(s, [1e-3 * 0.1^(k + l) for (k, l) ∈ indices(s)])
         c[(16, 4)] = 1.0
-        @test RadiiPolynomial._noise_trim(c, RadiiPolynomial.CauchyCeiling(1.0, (4.0, 4.0)), RadiiPolynomial.ChargeTail((0.3, 0.3))) ∈ ((15, 4), (16, 3))
+        N, charge = RadiiPolynomial._noise_trim(c, RadiiPolynomial.CauchyCeiling(1.0, (4.0, 4.0)), RadiiPolynomial.EncloseNoise((0.3, 0.3)))
+        @test N == (16, 4)
+        @test charge ≈ 4 * 0.3^20
     end
 
     @testset "InfiniteSequence: coefficients below the noise floor belong to the tail" begin

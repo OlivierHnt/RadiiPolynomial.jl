@@ -3,8 +3,8 @@
 function _optimize_decay(nl::Nonlinearity, c, a, ν, ε, ρ)
     T = eltype(a)
     function total(args...)
-        finite_err, tail_err, pert, _ = _grid_error(nl.f, args...)
-        s = _mag(finite_err + tail_err + pert)
+        finite_err, tail_err, pert, _, _, noise = _grid_error(nl.f, args...)
+        s = _mag(finite_err + tail_err + pert + noise) # the noise widens the coefficients
         return isfinite(s) ? s : Inf
     end
 

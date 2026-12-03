@@ -475,10 +475,8 @@ _check_domain(::Ell1{IdentityWeight}, s::TensorSpace{<:NTuple{N,BaseSpace}}, x::
     _check_domain(Ell1(ntuple(_ -> IdentityWeight(), Val(N))), s, x)
 
 # Taylor: closed disk of radius ν (ν ≥ 1)
-_check_domain(X::Ell1{<:GeometricWeight}, ::Taylor, x::Number) =
-    _check_taylor_disk(rate(weight(X)), x)
-_check_domain(::Ell1{IdentityWeight}, ::Taylor, x::Number) =
-    _check_taylor_disk(1, x)
+_check_domain(X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, ::Taylor, x::Number) =
+    _check_taylor_disk(_geometric_rate(Int, X), x)
 
 function _check_taylor_disk(ν, x::Number)
     sup(abs(x)) ≤ inf(ν) || throw(DomainError(x, "evaluation point must lie in the closed disk of radius ν = $(ν)"))
@@ -486,10 +484,8 @@ function _check_taylor_disk(ν, x::Number)
 end
 
 # Fourier: closed strip |ω · Im(x)| ≤ log(ν) (ν ≥ 1)
-_check_domain(X::Ell1{<:GeometricWeight}, s::Fourier, x::Number) =
-    _check_fourier_strip(rate(weight(X)), frequency(s), x)
-_check_domain(::Ell1{IdentityWeight}, s::Fourier, x::Number) =
-    _check_fourier_strip(1, frequency(s), x)
+_check_domain(X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Fourier, x::Number) =
+    _check_fourier_strip(_geometric_rate(Int, X), frequency(s), x)
 
 function _check_fourier_strip(ν, ω_, x::Number)
     inf(ν) ≥ 1 || throw(DomainError(ν, "Fourier analyticity domain is empty for rate ν < 1"))
@@ -499,10 +495,8 @@ function _check_fourier_strip(ν, ω_, x::Number)
 end
 
 # Chebyshev: closed Bernstein ellipse of parameter ν  (ν ≥ 1)
-_check_domain(X::Ell1{<:GeometricWeight}, ::Chebyshev, x::Number) =
-    _check_bernstein_ellipse(rate(weight(X)), x)
-_check_domain(::Ell1{IdentityWeight}, ::Chebyshev, x::Number) =
-    _check_bernstein_ellipse(1, x)
+_check_domain(X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, ::Chebyshev, x::Number) =
+    _check_bernstein_ellipse(_geometric_rate(Int, X), x)
 
 function _check_bernstein_ellipse(ν, x::Number)
     ν_lo = inf(ν)

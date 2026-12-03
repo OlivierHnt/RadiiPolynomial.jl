@@ -379,10 +379,10 @@ function integrate(a::InfiniteSequence, ℰ::Union{Nothing,Evaluation,Tuple{Vara
     te = tail_error(a)
     to = total_error(a)
     _safe_iszero(to) || _check_domain(X, s, _integral_value(ℰ))
-    new_finite = (_safe_iszero(fe) ? zero(fe) : _integral_finite_error(X, s, ℰ) * fe) +
-                 (_safe_iszero(te) ? zero(te) : _integral_cross_error(X, s, ℰ)  * te)
-    new_tail   = _safe_iszero(te) ? te : _integral_tail_error(X, s, ℰ) * te
-    new_total  = _safe_iszero(to) ? to : _integral_total_error(X, s, ℰ) * to
+    new_finite = (_safe_iszero(fe) ? zero(fe) : _integral_finite_error(typeof(to), X, s, ℰ) * fe) +
+                 (_safe_iszero(te) ? zero(te) : _integral_cross_error(typeof(to), X, s, ℰ)  * te)
+    new_tail   = _safe_iszero(te) ? te : _integral_tail_error(typeof(to), X, s, ℰ) * te
+    new_total  = _safe_iszero(to) ? to : _integral_total_error(typeof(to), X, s, ℰ) * to
     # the constructor already stores min(new_finite + new_tail, new_total) as the total error
     return _infinite_sequence(c, new_finite, new_tail, new_total, X)
 end
@@ -395,39 +395,39 @@ end
 
 # Taylor: (∫ eⱼ)(x) = xʲ⁺¹/(j+1) and wⱼ = νʲ, decreasing in j for |x| ≤ ν
 
-_integral_condition_finite_error(X::Ell1{<:GeometricWeight}, ::Taylor, x::Number) = abs(x) * one(rate(X))
+_integral_condition_finite_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, ::Taylor, x::Number) where {T} = abs(x) * one(_geometric_rate(T, X))
 
-function _integral_condition_tail_error(X::Ell1{<:GeometricWeight}, s::Taylor, x::Number)
+function _integral_condition_tail_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Taylor, x::Number) where {T}
     N = order(s)
-    return abs(x) * (abs(x) / rate(X)) ^ exact(N + 1) / exact(N + 2)
+    return abs(x) * (abs(x) / _geometric_rate(T, X)) ^ exact(N + 1) / exact(N + 2)
 end
 
 # Fourier: (∫ eⱼ)(x) = e^{iωjx}/(iωj) for j ≠ 0 and wⱼ = ν^|j|, decreasing in |j| for |ω Im(x)| ≤ log(ν)
 
-function _integral_condition_finite_error(X::Ell1{<:GeometricWeight}, s::Fourier, x::Number)
-    ω = abs(frequency(s)) * one(rate(X))
+function _integral_condition_finite_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Fourier, x::Number) where {T}
+    ω = abs(frequency(s)) * one(_geometric_rate(T, X))
     order(s) == 0 && return zero(inv(ω))
-    return exp(ω * abs(imag(x))) / (ω * rate(X))
+    return exp(ω * abs(imag(x))) / (ω * _geometric_rate(T, X))
 end
 
-function _integral_condition_tail_error(X::Ell1{<:GeometricWeight}, s::Fourier, x::Number)
-    ω = abs(frequency(s)) * one(rate(X))
+function _integral_condition_tail_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Fourier, x::Number) where {T}
+    ω = abs(frequency(s)) * one(_geometric_rate(T, X))
     N = order(s)
-    return (exp(ω * abs(imag(x))) / rate(X)) ^ exact(N + 1) / (ω * exact(N + 1))
+    return (exp(ω * abs(imag(x))) / _geometric_rate(T, X)) ^ exact(N + 1) / (ω * exact(N + 1))
 end
 
 #= Chebyshev: ∫ e₀ = T₁, ∫ e₁ = T₂/2 and ∫ eⱼ = Tⱼ₊₁/(j+1) - Tⱼ₋₁/(j-1), with w₀ = 1 and wⱼ = 2νʲ.
    On [-1, 1], |Tₖ(x)| ≤ 1 and Tₖ(±1) = (±1)ᵏ, so that |(∫ eⱼ)(±1)| = 2/(j²-1); on the Bernstein ellipse,
    |Tₖ(x)| ≤ νᵏ. The norm of the column j decreases in j ≥ 2. =#
 
-_integral_condition_finite_error(X::Ell1{<:GeometricWeight}, s::Chebyshev, x::Number) =
-    maximum(j -> _integral_condition_column(X, x, j), 0:min(order(s), 2))
+_integral_condition_finite_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Chebyshev, x::Number) where {T} =
+    maximum(j -> _integral_condition_column(T, X, x, j), 0:min(order(s), 2))
 
-_integral_condition_tail_error(X::Ell1{<:GeometricWeight}, s::Chebyshev, x::Number) =
-    maximum(j -> _integral_condition_column(X, x, j), order(s)+1:max(order(s)+1, 2))
+_integral_condition_tail_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Chebyshev, x::Number) where {T} =
+    maximum(j -> _integral_condition_column(T, X, x, j), order(s)+1:max(order(s)+1, 2))
 
-function _integral_condition_column(X::Ell1{<:GeometricWeight}, x::Number, j::Int)
-    ν = rate(X)
+function _integral_condition_column(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, x::Number, j::Int) where {T}
+    ν = _geometric_rate(T, X)
     isreal_x = _safe_iszero(imag(x)) && sup(abs(x)) ≤ 1
     if j == 0
         return isreal_x ? abs(x) * one(ν) : ν
@@ -443,28 +443,28 @@ end
 
 #-
 
-function _integral_tail_error(X::Ell1{<:NTuple{N,Weight}}, s::TensorSpace{<:NTuple{N,BaseSpace}}, ℰ::NTuple{N,Union{Nothing,Evaluation}}) where {N}
-    tails   = map((wᵢ, sᵢ, ℰᵢ) -> _integral_tail_error(Ell1(wᵢ), sᵢ, ℰᵢ), weight(X), spaces(s), ℰ)
-    crosses = map((wᵢ, sᵢ, ℰᵢ) -> _integral_cross_error(Ell1(wᵢ), sᵢ, ℰᵢ), weight(X), spaces(s), ℰ)
-    totals  = map((wᵢ, sᵢ, ℰᵢ) -> _integral_total_error(Ell1(wᵢ), sᵢ, ℰᵢ), weight(X), spaces(s), ℰ)
+function _integral_tail_error(::Type{T}, X::Ell1{<:NTuple{N,Weight}}, s::TensorSpace{<:NTuple{N,BaseSpace}}, ℰ::NTuple{N,Union{Nothing,Evaluation}}) where {T,N}
+    tails   = map((wᵢ, sᵢ, ℰᵢ) -> _integral_tail_error(T, Ell1(wᵢ), sᵢ, ℰᵢ), weight(X), spaces(s), ℰ)
+    crosses = map((wᵢ, sᵢ, ℰᵢ) -> _integral_cross_error(T, Ell1(wᵢ), sᵢ, ℰᵢ), weight(X), spaces(s), ℰ)
+    totals  = map((wᵢ, sᵢ, ℰᵢ) -> _integral_total_error(T, Ell1(wᵢ), sᵢ, ℰᵢ), weight(X), spaces(s), ℰ)
     return _box_complement_factor(tails .+ crosses, totals)
 end
 
-_integral_tail_error(X::Ell1{<:GeometricWeight}, ::BaseSpace, ::Nothing) = one(rate(X))
+_integral_tail_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, ::BaseSpace, ::Nothing) where {T} = one(_geometric_rate(T, X))
 
-_integral_tail_error(X::Ell1{<:GeometricWeight}, s::BaseSpace, ::Evaluation{<:Number}) =
-    _integral_tail_error(X, s, Evaluation(nothing)) # the condition fills a row of the finite part
+_integral_tail_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::BaseSpace, ::Evaluation{<:Number}) where {T} =
+    _integral_tail_error(T, X, s, Evaluation(nothing)) # the condition fills a row of the finite part
 
-_integral_tail_error(X::Ell1{<:GeometricWeight}, s::Taylor, ::Evaluation{Nothing}) =
-    rate(X) / exact(order(s) + 2)
+_integral_tail_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Taylor, ::Evaluation{Nothing}) where {T} =
+    _geometric_rate(T, X) / exact(order(s) + 2)
 
-function _integral_tail_error(X::Ell1{<:GeometricWeight}, s::Fourier, ::Evaluation{Nothing})
-    ω = abs(frequency(s)) * one(rate(X))
+function _integral_tail_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Fourier, ::Evaluation{Nothing}) where {T}
+    ω = abs(frequency(s)) * one(_geometric_rate(T, X))
     return inv(ω * exact(order(s) + 1))
 end
 
-function _integral_tail_error(X::Ell1{<:GeometricWeight}, s::Chebyshev, ::Evaluation{Nothing})
-    ν = rate(X)
+function _integral_tail_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Chebyshev, ::Evaluation{Nothing}) where {T}
+    ν = _geometric_rate(T, X)
     N = exact(order(s))
     return max(ν / (exact(2) * (N + exact(2))),
                ν / (exact(2) * (N + exact(4))) + inv(exact(2) * ν * (N + exact(2))))
@@ -472,41 +472,41 @@ end
 
 #-
 
-_integral_finite_error(X::Ell1{<:NTuple{N,Weight}}, s::TensorSpace{<:NTuple{N,BaseSpace}}, ℰ::NTuple{N,Union{Nothing,Evaluation}}) where {N} =
-    mapreduce((wᵢ, sᵢ, ℰᵢ) -> _integral_finite_error(Ell1(wᵢ), sᵢ, ℰᵢ), *, weight(X), spaces(s), ℰ)
+_integral_finite_error(::Type{T}, X::Ell1{<:NTuple{N,Weight}}, s::TensorSpace{<:NTuple{N,BaseSpace}}, ℰ::NTuple{N,Union{Nothing,Evaluation}}) where {T,N} =
+    mapreduce((wᵢ, sᵢ, ℰᵢ) -> _integral_finite_error(T, Ell1(wᵢ), sᵢ, ℰᵢ), *, weight(X), spaces(s), ℰ)
 
-_integral_finite_error(X::Ell1{<:GeometricWeight}, ::BaseSpace, ::Nothing) = one(rate(X))
+_integral_finite_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, ::BaseSpace, ::Nothing) where {T} = one(_geometric_rate(T, X))
 
-_integral_finite_error(X::Ell1{<:GeometricWeight}, s::BaseSpace, ℰ::Evaluation{<:Number}) =
-    _integral_finite_error(X, s, Evaluation(nothing)) + _integral_condition_finite_error(X, s, value(ℰ))
+_integral_finite_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::BaseSpace, ℰ::Evaluation{<:Number}) where {T} =
+    _integral_finite_error(T, X, s, Evaluation(nothing)) + _integral_condition_finite_error(T, X, s, value(ℰ))
 
-_integral_finite_error(X::Ell1{<:GeometricWeight}, ::Taylor, ::Evaluation{Nothing}) = rate(X)
+_integral_finite_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, ::Taylor, ::Evaluation{Nothing}) where {T} = _geometric_rate(T, X)
 
-function _integral_finite_error(X::Ell1{<:GeometricWeight}, s::Fourier, ::Evaluation{Nothing})
-    ω = abs(frequency(s)) * one(rate(X))
+function _integral_finite_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Fourier, ::Evaluation{Nothing}) where {T}
+    ω = abs(frequency(s)) * one(_geometric_rate(T, X))
     order(s) == 0 && return zero(inv(ω))
     return inv(ω)
 end
 
-_integral_finite_error(X::Ell1{<:GeometricWeight}, ::Chebyshev, ::Evaluation{Nothing}) = rate(X) # attained at j = 0
+_integral_finite_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, ::Chebyshev, ::Evaluation{Nothing}) where {T} = _geometric_rate(T, X) # attained at j = 0
 
 #-
 
-_integral_cross_error(X::Ell1{<:NTuple{N,Weight}}, s::TensorSpace{<:NTuple{N,BaseSpace}}, ℰ::NTuple{N,Union{Nothing,Evaluation}}) where {N} =
-    _box_complement_factor(map((wᵢ, sᵢ, ℰᵢ) -> _integral_cross_error(Ell1(wᵢ), sᵢ, ℰᵢ), weight(X), spaces(s), ℰ),
-                           map((wᵢ, sᵢ, ℰᵢ) -> max(_integral_finite_error(Ell1(wᵢ), sᵢ, ℰᵢ),
-                                                   _integral_cross_error(Ell1(wᵢ), sᵢ, ℰᵢ)), weight(X), spaces(s), ℰ))
+_integral_cross_error(::Type{T}, X::Ell1{<:NTuple{N,Weight}}, s::TensorSpace{<:NTuple{N,BaseSpace}}, ℰ::NTuple{N,Union{Nothing,Evaluation}}) where {T,N} =
+    _box_complement_factor(map((wᵢ, sᵢ, ℰᵢ) -> _integral_cross_error(T, Ell1(wᵢ), sᵢ, ℰᵢ), weight(X), spaces(s), ℰ),
+                           map((wᵢ, sᵢ, ℰᵢ) -> max(_integral_finite_error(T, Ell1(wᵢ), sᵢ, ℰᵢ),
+                                                   _integral_cross_error(T, Ell1(wᵢ), sᵢ, ℰᵢ)), weight(X), spaces(s), ℰ))
 
-_integral_cross_error(X::Ell1{<:GeometricWeight}, ::BaseSpace, ::Nothing) = zero(rate(X))
+_integral_cross_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, ::BaseSpace, ::Nothing) where {T} = zero(_geometric_rate(T, X))
 
-_integral_cross_error(X::Ell1{<:GeometricWeight}, s::BaseSpace, ℰ::Evaluation{<:Number}) =
-    _integral_cross_error(X, s, Evaluation(nothing)) + _integral_condition_tail_error(X, s, value(ℰ))
+_integral_cross_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::BaseSpace, ℰ::Evaluation{<:Number}) where {T} =
+    _integral_cross_error(T, X, s, Evaluation(nothing)) + _integral_condition_tail_error(T, X, s, value(ℰ))
 
-_integral_cross_error(X::Ell1{<:GeometricWeight}, ::Taylor, ::Evaluation{Nothing}) = zero(rate(X))
-_integral_cross_error(X::Ell1{<:GeometricWeight}, ::Fourier, ::Evaluation{Nothing}) = zero(rate(X))
+_integral_cross_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, ::Taylor, ::Evaluation{Nothing}) where {T} = zero(_geometric_rate(T, X))
+_integral_cross_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, ::Fourier, ::Evaluation{Nothing}) where {T} = zero(_geometric_rate(T, X))
 
-function _integral_cross_error(X::Ell1{<:GeometricWeight}, s::Chebyshev, ::Evaluation{Nothing})
-    ν = rate(X)
+function _integral_cross_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Chebyshev, ::Evaluation{Nothing}) where {T}
+    ν = _geometric_rate(T, X)
     #= A tail column j > N of ∫ hits the rows j-1 and j+1, of which the head Chebyshev(N+1) keeps
        row j-1 when 2 ≤ j ≤ N+2; the resulting norm 1/(2ν(j-1)) decreases in j, so it is attained
        at the first tail column with a head row. For N = 0 that is j = 2, the column j = 1 having
@@ -517,20 +517,28 @@ end
 
 #-
 
-_integral_total_error(X::Ell1{<:NTuple{N,Weight}}, s::TensorSpace{<:NTuple{N,BaseSpace}}, ℰ::NTuple{N,Union{Nothing,Evaluation}}) where {N} =
-    mapreduce((wᵢ, sᵢ, ℰᵢ) -> _integral_total_error(Ell1(wᵢ), sᵢ, ℰᵢ), *, weight(X), spaces(s), ℰ)
+_integral_total_error(::Type{T}, X::Ell1{<:NTuple{N,Weight}}, s::TensorSpace{<:NTuple{N,BaseSpace}}, ℰ::NTuple{N,Union{Nothing,Evaluation}}) where {T,N} =
+    mapreduce((wᵢ, sᵢ, ℰᵢ) -> _integral_total_error(T, Ell1(wᵢ), sᵢ, ℰᵢ), *, weight(X), spaces(s), ℰ)
 
-_integral_total_error(X::Ell1{<:GeometricWeight}, ::BaseSpace, ::Nothing) = one(rate(X))
+_integral_total_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, ::BaseSpace, ::Nothing) where {T} = one(_geometric_rate(T, X))
 
-_integral_total_error(X::Ell1{<:GeometricWeight}, s::BaseSpace, ℰ::Evaluation{<:Number}) =
-    _integral_total_error(X, s, Evaluation(nothing)) +
-        max(_integral_condition_finite_error(X, s, value(ℰ)), _integral_condition_tail_error(X, s, value(ℰ)))
+_integral_total_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::BaseSpace, ℰ::Evaluation{<:Number}) where {T} =
+    _integral_total_error(T, X, s, Evaluation(nothing)) +
+        max(_integral_condition_finite_error(T, X, s, value(ℰ)), _integral_condition_tail_error(T, X, s, value(ℰ)))
 
-_integral_total_error(X::Ell1{<:GeometricWeight}, ::Taylor, ::Evaluation{Nothing}) = rate(X)
+_integral_total_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, ::Taylor, ::Evaluation{Nothing}) where {T} = _geometric_rate(T, X)
 
-function _integral_total_error(X::Ell1{<:GeometricWeight}, s::Fourier, ::Evaluation{Nothing})
-    ω = abs(frequency(s)) * one(rate(X))
+function _integral_total_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, s::Fourier, ::Evaluation{Nothing}) where {T}
+    ω = abs(frequency(s)) * one(_geometric_rate(T, X))
     return inv(ω)
 end
 
-_integral_total_error(X::Ell1{<:GeometricWeight}, ::Chebyshev, ::Evaluation{Nothing}) = rate(X)
+_integral_total_error(::Type{T}, X::Ell1{<:Union{IdentityWeight,GeometricWeight}}, ::Chebyshev, ::Evaluation{Nothing}) where {T} = _geometric_rate(T, X)
+
+#-
+
+# a single identity weight stands for every direction of a tensor space
+for f ∈ (:_integral_finite_error, :_integral_cross_error, :_integral_tail_error, :_integral_total_error)
+    @eval $f(::Type{T}, ::Ell1{IdentityWeight}, s::TensorSpace{<:NTuple{N,BaseSpace}}, ℰ::NTuple{N,Union{Nothing,Evaluation}}) where {T,N} =
+        $f(T, Ell1(ntuple(_ -> IdentityWeight(), Val(N))), s, ℰ)
+end

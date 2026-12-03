@@ -562,6 +562,11 @@ _is_identity_weight(weight::GeometricWeight) = _safe_isone(rate(weight))
 _is_identity_weight(weight::AlgebraicWeight) = _safe_iszero(rate(weight))
 _is_identity_weight(weight::BesselWeight) = _safe_iszero(rate(weight))
 
+# geometric rate in the type T
+_geometric_rate(::Type{T}, ::IdentityWeight) where {T} = one(T)
+_geometric_rate(::Type, w::GeometricWeight) = rate(w)
+_geometric_rate(::Type{T}, X::Ell1{<:Weight}) where {T} = _geometric_rate(T, weight(X))
+
 # normed cartesian space
 
 """

@@ -223,7 +223,8 @@
         end
 
         @testset "InfiniteSequence error propagation" begin
-            finite, tail = RadiiPolynomial._integral_condition_finite_error, RadiiPolynomial._integral_condition_tail_error
+            # the factors take the type of the errors
+            finite, tail = map(f -> ((X, s, p) -> f(Float64, X, s, p)), (RadiiPolynomial._integral_condition_finite_error, RadiiPolynomial._integral_condition_tail_error))
             X = Ell1(GeometricWeight(2.0))
 
             # the factors bound the column norms |(∫ eⱼ)(x)| / wⱼ of the row filled by the condition, over
@@ -262,8 +263,8 @@
 
             # in one dimension, the condition adds its head columns to the finite factor and its tail
             # columns to the cross factor
-            factors = (RadiiPolynomial._integral_finite_error, RadiiPolynomial._integral_cross_error,
-                       RadiiPolynomial._integral_tail_error, RadiiPolynomial._integral_total_error)
+            factors = map(f -> ((X, s, p) -> f(Float64, X, s, p)), (RadiiPolynomial._integral_finite_error, RadiiPolynomial._integral_cross_error,
+                       RadiiPolynomial._integral_tail_error, RadiiPolynomial._integral_total_error))
             κf, κc, κt, κo = factors
             for s ∈ (Taylor(3), Fourier(3, 0.5), Chebyshev(3)), x ∈ (-1.0, 0.3)
                 ℰ = Evaluation(x)
@@ -347,8 +348,9 @@
     end
 
     @testset "InfiniteSequence error propagation" begin
-        factors = (RadiiPolynomial._integral_finite_error, RadiiPolynomial._integral_cross_error,
-                   RadiiPolynomial._integral_tail_error, RadiiPolynomial._integral_total_error)
+        # the factors take the type of the errors
+        factors = map(f -> ((X, s, p) -> f(Float64, X, s, p)), (RadiiPolynomial._integral_finite_error, RadiiPolynomial._integral_cross_error,
+                   RadiiPolynomial._integral_tail_error, RadiiPolynomial._integral_total_error))
         finite, cross, tail, total = factors
         X = Ell1(GeometricWeight(2.0))
         X² = Ell1((GeometricWeight(2.0), GeometricWeight(2.0)))
@@ -367,6 +369,26 @@
             @test sequence(integrate(b)) == integrate(sequence(b))
             @test iszero(total_error(integrate(b)))
             @test banachspace(integrate(b)) == Y
+        end
+
+        # the identity weight has the error factors of the geometric weight of rate 1
+        for s ∈ (Taylor(3), Fourier(2, 1.0), Chebyshev(3)), ℰ ∈ (Evaluation(nothing), Evaluation(0.5))
+            errors(Y) = (r = integrate(InfiniteSequence(ones(s), Y; finite_error = 0.5, tail_error = 0.25, total_error = 0.75), ℰ);
+                         (finite_error(r), tail_error(r), total_error(r)))
+            @test errors(Ell1(IdentityWeight())) == errors(Ell1(GeometricWeight(1.0)))
+        end
+        let s = Taylor(1) ⊗ Chebyshev(3), ℰ = (nothing, Evaluation(-1.0))
+            errors(Y) = (r = integrate(InfiniteSequence(ones(s), Y; finite_error = 0.5, tail_error = 0.25, total_error = 0.75), ℰ);
+                         (finite_error(r), tail_error(r), total_error(r)))
+            @test errors(Ell1((IdentityWeight(), GeometricWeight(2.0)))) == errors(Ell1((GeometricWeight(1.0), GeometricWeight(2.0))))
+            # a single identity weight stands for every direction of a tensor space
+            @test errors(Ell1(IdentityWeight())) == errors(Ell1((GeometricWeight(1.0), GeometricWeight(1.0))))
+        end
+        # with interval errors the factors of the identity weight are guaranteed
+        for s ∈ (Taylor(1), Fourier(2, interval(1.0)), Chebyshev(3)), ℰ ∈ (Evaluation(nothing), Evaluation(exact(1)))
+            r = integrate(InfiniteSequence(ones(Interval{Float64}, s), Ell1(); finite_error = interval(0.5), tail_error = interval(0.25), total_error = interval(0.75)), ℰ)
+            @test isguaranteed(finite_error(r)) & isguaranteed(tail_error(r)) & isguaranteed(total_error(r))
+            @test banachspace(r) == Ell1()
         end
 
         # no integration, no error

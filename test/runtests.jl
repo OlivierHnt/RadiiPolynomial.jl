@@ -9,6 +9,7 @@ const TEST_FILES = filter(file -> isempty(ARGS) || any(arg -> occursin(arg, file
     "sequence_spaces/symmetry.jl",
     "sequence_spaces/banach_spaces.jl",
     "sequence_spaces/sequences/sequence.jl",
+    "sequence_spaces/sequences/decay.jl",
     "sequence_spaces/sequences/infinite_sequence.jl",
     "sequence_spaces/sequences/fft.jl",
     "sequence_spaces/sequences/arithmetic.jl",

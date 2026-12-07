@@ -409,50 +409,135 @@ end
                 continue
             end
             @test isfinite(sup(total_error(r)))
-            ν̄ = RadiiPolynomial._optimize_decay(pow, sequence(r), sequence(a), (interval(1.3),), total_error(a), total_error(a))
-            @test RadiiPolynomial._check_branch_cut_poles(pow, sequence(a), interval.(ν̄), total_error(a))
+            ν̄ = RadiiPolynomial._optimize_decay(pow, sequence(r), sequence(r), sequence(a), (interval(1.3),), total_error(a), total_error(a))
+            @test all(μ -> RadiiPolynomial._check_branch_cut_poles(pow, sequence(a), interval.(μ), total_error(a)), ν̄)
         end
 
         # a branch cut swallowing the whole plane leaves no radius feasible
         a = InfiniteSequence(Sequence(Taylor(3), interval.([1.5, 0.1, 0.01, 1e-3])), ℓ¹ν(1.3))
         nl = Nonlinearity(x -> x^0.7, Complex{Interval{Float64}}[], interval(-Inf, Inf))
-        @test_throws AnalyticityError RadiiPolynomial._optimize_decay(nl, sequence(a), sequence(a), (interval(1.3),), total_error(a), total_error(a))
+        @test_throws AnalyticityError RadiiPolynomial._optimize_decay(nl, sequence(a), sequence(a), sequence(a), (interval(1.3),), total_error(a), total_error(a))
     end
 
-    @testset "the noise is enclosed by its ceiling" begin
-        # the box of kept indices is the smallest keeping every coefficient below its ceiling; the noise
-        # of the box is replaced by its ceiling, of which the weighted sum is returned
+    @testset "the noise is enclosed by its envelope" begin
+        # the box of kept indices is the smallest keeping every coefficient below its envelope; the noise
+        # of the box is replaced by its envelope, of which the weighted sum is returned
         a = Sequence(Taylor(3), [1.0, 0.1, 0.01, 0.001])
         ν̄ = (2.0,)
         C = maximum(μ -> RadiiPolynomial._contour(exp, a, μ), RadiiPolynomial._polyannulus_corners(space(a), ν̄))
-        ceiling = RadiiPolynomial.CauchyCeiling(C, ν̄)
-        trim(c) = RadiiPolynomial._noise_trim(c, ceiling, RadiiPolynomial.EncloseNoise((1.5,) ./ ν̄))
-        # a violator at k = 2 and a quiet coefficient below the ceiling at k = 3
+        envelope = RadiiPolynomial.CauchyEnvelope(C, ν̄)
+        trim(c) = (N = RadiiPolynomial._kept_order(c, envelope); (N, RadiiPolynomial._charge(c, envelope, N, (1.5,)) / C))
+        # a violator at k = 2 and a quiet coefficient below the envelope at k = 3
         c = Sequence(Taylor(3), [1.0, 0.1, 3C / ν̄[1]^2, 1e-20])
         @test trim(c) == ((3,), 0.75^2)
-        # an interval coefficient becomes the box of its ceiling, a floating-point one becomes zero
-        cᵢ = RadiiPolynomial._enclose_noise!(interval.(c), ceiling)
+        # an interval coefficient becomes the box of its envelope, a floating-point one becomes zero
+        cᵢ = RadiiPolynomial._enclose!(interval.(c), envelope)
         @test all(isequal_interval.(coefficients(cᵢ)[[1, 2, 4]], interval.([1.0, 0.1, 1e-20])))
         @test isequal_interval(cᵢ[2], interval(0.0, C / ν̄[1]^2; format = :midpoint))
-        @test RadiiPolynomial._enclose_noise!(c, ceiling) == Sequence(Taylor(3), [1.0, 0.1, 0.0, 1e-20])
+        @test RadiiPolynomial._enclose!(c, envelope) == Sequence(Taylor(3), [1.0, 0.1, 0.0, 1e-20])
         # the noise past the last quiet coefficient is left to the tail
         @test trim(Sequence(Taylor(3), [1.0, 0.1, 3C / ν̄[1]^2, 3C / ν̄[1]^3])) == ((1,), 0.0)
 
-        # noise everywhere empties the box, which `_alias_and_tail` must still price
+        # noise everywhere empties the box: nothing is kept, and everything is in the tail
         N₀, charge = trim(Sequence(Taylor(1), [2C, 2C]))
         @test N₀ == (-1,) && iszero(charge)
-        finite_alias, tail_alias = RadiiPolynomial._alias_and_tail(RadiiPolynomial._coef_fft_size(Taylor(3), Taylor(3)), (1.5,), ν̄, N₀)
-        @test iszero(finite_alias)
-        @test isfinite(C * (finite_alias + tail_alias))
+        kept, discarded = RadiiPolynomial._computed_error(Sequence(Taylor(3), fill(2C, 4)), envelope, (4,), (1.5,), N₀)
+        @test iszero(kept)
+        @test isfinite(discarded + RadiiPolynomial._tail(Taylor(3), envelope, (1.5,)))
 
-        # a noisy corner coefficient of a tensor space does not shrink the box: it weighs its ceiling,
+        # a noisy corner coefficient of a tensor space does not shrink the box: it weighs its envelope,
         # with the weight 2 of a Chebyshev index in each direction
         s = Chebyshev(16) ⊗ Chebyshev(4)
         c = Sequence(s, [1e-3 * 0.1^(k + l) for (k, l) ∈ indices(s)])
         c[(16, 4)] = 1.0
-        N, charge = RadiiPolynomial._noise_trim(c, RadiiPolynomial.CauchyCeiling(1.0, (4.0, 4.0)), RadiiPolynomial.EncloseNoise((0.3, 0.3)))
+        corner = RadiiPolynomial.CauchyEnvelope(1.0, (4.0, 4.0))
+        N = RadiiPolynomial._kept_order(c, corner)
+        charge = RadiiPolynomial._charge(c, corner, N, (1.2, 1.2))
         @test N == (16, 4)
         @test charge ≈ 4 * 0.3^20
+    end
+
+    @testset "the alias is folded from above in a Taylor direction, from both sides otherwise" begin
+        ν, μ, n, K = 1.2, 3.0, 8, 5
+        alias(s, N_fft, ν, μ, N) = RadiiPolynomial._computed_error(zeros(s), RadiiPolynomial.CauchyEnvelope(1.0, μ), N_fft, ν, N)[1]
+        # the bound of Cauchy's estimate is attained by cₖ = μ⁻ᵏ, of which the n-th roots of unity give
+        # c̃ₖ = Σⱼ cₖ₊ⱼₙ = cₖ / (1 - μ⁻ⁿ) for 0 ≤ k < n
+        @test alias(Taylor(K), (n,), (ν,), (μ,), (K,)) ≈ sum(ν^k * (μ^-k / (1 - μ^-float(n)) - μ^-k) for k ∈ 0:K)
+        @test RadiiPolynomial._tail(Taylor(K), RadiiPolynomial.CauchyEnvelope(1.0, (μ,)), (ν,)) ≈ sum((ν / μ)^k for k ∈ K+1:2000)
+        # and by cₖ = μ^-|k| over the n indices -n/2 < k ≤ n/2 of a Fourier direction: c̃ₖ = Σⱼ μ^-|k + jn|
+        @test alias(Fourier(3, 1.0), (n,), (ν,), (μ,), (3,)) ≈ sum(ν^abs(k) * sum(μ^-float(abs(k + j * n)) for j ∈ -200:200 if j ≠ 0) for k ∈ -3:3)
+        @test RadiiPolynomial._tail(Fourier(3, 1.0), RadiiPolynomial.CauchyEnvelope(1.0, (μ,)), (ν,)) ≈ 2sum((ν / μ)^k for k ∈ 4:2000)
+        # a Chebyshev index weighs twice past 0
+        @test alias(Chebyshev(3), (n,), (ν,), (μ,), (3,)) ≈ alias(Fourier(3, 1.0), (n,), (ν,), (μ,), (3,))
+        # a tensor space: the alias of a direction weighs the box of the other
+        both = alias(Taylor(K) ⊗ Fourier(3, 1.0), (n, n), (ν, ν), (μ, μ), (K, 3))
+        t, f = alias(Taylor(K), (n,), (ν,), (μ,), (K,)), alias(Fourier(3, 1.0), (n,), (ν,), (μ,), (3,))
+        box_t, box_f = sum((ν / μ)^k for k ∈ 0:K), sum((ν / μ)^abs(k) for k ∈ -3:3)
+        @test both ≈ (box_t + t) * (box_f + f) - box_t * box_f
+        # only the indices kept count
+        @test alias(Taylor(7), (n,), (ν,), (μ,), (K,)) ≈ alias(Taylor(K), (n,), (ν,), (μ,), (K,))
+    end
+
+    @testset "several radii: each index is bounded by the smallest estimate" begin
+        RP = RadiiPolynomial
+        s, ν, n = Taylor(5) ⊗ Chebyshev(7), (1.1, 1.2), (8, 16)
+        e₁, e₂ = RP.CauchyEnvelope(1.0, (8.0, 1.5)), RP.CauchyEnvelope(3.0, (2.0, 4.0))
+        e = RP.JointEnvelope([e₁, e₂])
+        @test all(k -> RP._envelope(e, s, k) == min(RP._envelope(e₁, s, k), RP._envelope(e₂, s, k)), indices(s))
+        # one estimate is the smallest on the indices of large k₁, the other on the ones of large k₂
+        @test RP._envelope(e, s, (5, 0)) == RP._envelope(e₁, s, (5, 0)) && RP._envelope(e, s, (0, 7)) == RP._envelope(e₂, s, (0, 7))
+        # the bound is below the one of each estimate, and is the same for a single one
+        d = Sequence(s, [0.5^(k + l) for (k, l) ∈ indices(s)])
+        bound(e) = sum(RP._computed_error(d, e, n, ν, (3, 4))) + RP._tail(s, e, ν)
+        @test bound(e) < min(bound(e₁), bound(e₂))
+        @test bound(RP.JointEnvelope([e₁])) ≈ bound(e₁)
+        # the regions of the tail make up the outside of the box
+        box, all_ = sum(0.3^k for k ∈ 0:5) * (1 + 2sum(0.4^k for k ∈ 1:7)), 1 / (1 - 0.3) * (1 + 2 * 0.4 / (1 - 0.4))
+        @test sum(RP._tails(s, (0.3, 0.4))) ≈ all_ - box
+        # an input in several dimensions is given the radii of one half-line by direction, each verified
+        f = Nonlinearity(z -> inv(exact(1) + z), [complex(interval(-1), interval(0))], emptyinterval(Float64))
+        c = zeros(Interval{Float64}, Taylor(2) ⊗ Chebyshev(4)); c[(0,0)] = interval(2); c[(1,0)] = interval(0.01); c[(0,1)] = interval(0.1)
+        a = InfiniteSequence(c, Ell1((GeometricWeight(interval(1)), GeometricWeight(interval(1.05)))))
+        r = f(a)
+        radii = RP._optimize_decay(f, sequence(r), sequence(r), sequence(a), (interval(1.0), interval(1.05)), total_error(a), total_error(a))
+        @test length(radii) == 3
+        @test all(μ -> RP._check_branch_cut_poles(f, sequence(a), interval.(μ), total_error(a)), radii)
+        @test sup(norm(sequence(r) - inv(exact(1) + sequence(a)), banachspace(a))) ≤ 1e-10 + sup(total_error(r))
+    end
+
+    @testset "a coefficient computed and not kept is bounded by its computed value" begin
+        ν, μ, n, K, C = (1.2,), (3.0,), (16,), (3,), 2.0
+        decay(k) = μ[1]^-float(k)
+        alias(k) = C * decay(k) / (μ[1]^n[1] - 1)
+        discarded(d, N = K) = RadiiPolynomial._computed_error(Sequence(Taylor(7), d), RadiiPolynomial.CauchyEnvelope(C, μ), n, ν, N)[2]
+        # below Cauchy's estimate: the computed value and its alias; above: Cauchy's estimate
+        small = [1.0, 0.1, 0.01, 1e-3, 1e-12, -1e-13, 1e-14, 0.0]
+        @test discarded(small) ≈ sum(ν[1]^k * (abs(small[k+1]) + alias(k)) for k ∈ 4:7)
+        @test discarded(fill(10.0, 8)) ≈ sum(ν[1]^k * C * decay(k) for k ∈ 4:7)
+        # the indices kept are left out, and so is everything when all is kept
+        @test discarded(small) == discarded([fill(10.0, 4) ; small[5:8]])
+        @test iszero(discarded(small, (7,)))
+
+        # the grid computes more than the order kept: Taylor up to its size, the others below half of it
+        @test RadiiPolynomial._largest_space(Taylor(8), 16) == Taylor(15)
+        @test RadiiPolynomial._largest_space(Chebyshev(95), 256) == Chebyshev(127)
+        @test RadiiPolynomial._largest_space(Fourier(3, 1.0), 16) == Fourier(7, 1.0)
+        @test RadiiPolynomial._largest_space(Chebyshev(4), 8) == Chebyshev(4)
+        @test RadiiPolynomial._grid_space(Taylor(8) ⊗ Chebyshev(95), Taylor(5) ⊗ Chebyshev(95)) == Taylor(15) ⊗ Chebyshev(127)
+
+        # 1 / (1 - x z) = Σ xᵏ zᵏ: the true coefficients are within the error, kept or not
+        x, ν₁ = 0.3, 1.2
+        geometric = Nonlinearity(z -> inv(interval(1) - z), Complex{Interval{Float64}}[interval(1.0)+0im], emptyinterval(Float64))
+        for codomain ∈ (nothing, Taylor(4), Taylor(12), Taylor(20))
+            r = geometric(InfiniteSequence(Sequence(Taylor(1), interval.([0.0, x])), ℓ¹ν(ν₁)); codomain = codomain)
+            N = order(sequence(r))
+            kept = sum(ν₁^k * mig(sequence(r)[k] - interval(x)^k) for k ∈ 0:N)
+            tail = (ν₁ * x)^(N + 1) / (1 - ν₁ * x)
+            @test kept ≤ sup(finite_error(r))
+            @test tail ≤ sup(tail_error(r))
+            # and the bound is within a factor 2 of the error, where the rounding is not what is left of it
+            codomain === nothing || @test sup(total_error(r)) ≤ 2 * (kept + tail)
+        end
     end
 
     @testset "the bound does not depend on the order of the input" begin

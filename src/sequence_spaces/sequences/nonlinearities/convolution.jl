@@ -41,10 +41,23 @@ function _mul_via_fft(a::Sequence, b::Sequence, output_space::SequenceSpace, fft
     da = _maybe_desym(a)
     db = _maybe_desym(b)
     dc = _grid_coefficients(*, desymmetrize(output_space), CoefType, da, db; grid = fft_space)
-    _enforce_zeros!(dc, da, db)
-    _noise_trim!(dc, BanachCeiling(da, db), ClampCoefficients())
+    _intersect!(dc, _product_support(space(dc), da, db))
+    # ‖a b‖ ≤ ‖a‖ ‖b‖ in the space of any weight, here the ones fitted to the factors
+    X = _exact_space(CoefType, _fitted_space(da, db, weight(da), weight(db)))
+    _intersect!(dc, NormEnvelope(norm(da, X) * norm(db, X), X))
     return _maybe_sym(dc, output_space)
 end
+
+_fitted_space(::Sequence, ::Sequence, w_a::T, w_b::T) where {T} = Ell1(w_a) ∪ Ell1(w_b)
+# the factors are not fitted in the same class of weights, both in the algebraic one of the slower decay
+_fitted_space(a::Sequence, b::Sequence, _, _) = Ell1(algebraicweight(a)) ∪ Ell1(algebraicweight(b))
+
+# a fitted weight is a choice among those the bound holds for, and not an approximation of anything: its rate
+# is an exact number, and so is the exponent of a power
+_exact_space(::Type{<:RealOrComplexI}, X::BanachSpace) = interval(X)
+_exact_space(::Type, X::BanachSpace) = X # floating point coefficients: no interval arithmetic
+_exact_exponent(::Type{<:RealOrComplexI}, n::Integer) = exact(n)
+_exact_exponent(::Type, n::Integer) = n
 
 function _mul_via_sum(a::Sequence, b::Sequence, output_space::SequenceSpace)
     CoefType = promote_type(eltype(a), eltype(b))
@@ -198,8 +211,10 @@ function Base.:^(a::Sequence{<:SequenceSpace}, n::Integer)
         space_c = codomain(^, space(a), n)
         da = _maybe_desym(a)
         dc = _grid_coefficients(x -> x ^ n, desymmetrize(space_c), eltype(a), da)
-        _pow_enforce_zeros!(dc, da, n)
-        _noise_trim!(dc, BanachCeiling(da, n), ClampCoefficients())
+        _intersect!(dc, _power_support(space(dc), da, n))
+        # ‖aⁿ‖ ≤ ‖a‖ⁿ in the space of any weight, here the one fitted to a
+        X = _exact_space(eltype(a), Ell1(weight(da)))
+        _intersect!(dc, NormEnvelope(norm(da, X) ^ _exact_exponent(eltype(a), n), X))
         return _maybe_sym(dc, space_c)
     else # CONV_ALGORITHM[] === :loop
         return _pow_by_squaring(a, n, _sqr, *)
@@ -422,22 +437,18 @@ end
 
 
 
-# enforce 0 coefficient outside the known support
-
-# support of the result from those of its factors, per direction
-function _enforce_support!(c::Sequence, support, factors::Sequence...)
-    C = _no_alloc_reshape(c)
-    for (D, sc) ∈ enumerate(_directions(space(c)))
-        bounds = map(a -> _nonzero_bounds(_no_alloc_reshape(a), _directions(space(a))[D], Val(D)), factors)
-        _zero_outside!(C, sc, support(sc, bounds...)..., Val(D))
+# support of the result in the space s, from those of its factors: `bounds` gives it in each direction
+function _support(s::SequenceSpace, bounds, factors::Sequence...)
+    lo_hi = map(enumerate(_directions(s))) do (D, sᵢ)
+        bounds(sᵢ, map(a -> _nonzero_bounds(_no_alloc_reshape(a), _directions(space(a))[D], Val(D)), factors)...)
     end
-    return c
+    return SupportEnvelope(Tuple(map(first, lo_hi)), Tuple(map(last, lo_hi)))
 end
 _directions(s::BaseSpace) = (s,)
 _directions(s::TensorSpace) = spaces(s)
 
-_enforce_zeros!(c::Sequence, a, b) = _enforce_support!(c, (s, a, b) -> _conv_bounds(s, a..., b...), a, b)
-_pow_enforce_zeros!(c::Sequence, a, n::Integer) = _enforce_support!(c, (s, a) -> _pow_bounds(s, a..., n), a)
+_product_support(s::SequenceSpace, a::Sequence, b::Sequence) = _support(s, (sᵢ, a, b) -> _conv_bounds(sᵢ, a..., b...), a, b)
+_power_support(s::SequenceSpace, a::Sequence, n::Integer) = _support(s, (sᵢ, a) -> _pow_bounds(sᵢ, a..., n), a)
 
 function _nonzero_bounds(C, s, ::Val{D}) where {D}
     pred = i -> any(!iszero, selectdim(C, D, i))

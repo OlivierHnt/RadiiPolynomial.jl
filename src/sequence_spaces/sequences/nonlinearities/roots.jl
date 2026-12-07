@@ -45,7 +45,7 @@ end
 function Base.:/(a::Sequence{<:SequenceSpace}, b::Sequence{<:SequenceSpace})
     _isconstant(b) && return a / b[_findindex_constant(space(b))]
     T = promote_type(eltype(a), eltype(b))
-    return _noise_trim(_resolve(s -> _grid_coefficients(/, s, T, a, b), union(desymmetrize(space(a)), desymmetrize(space(b)))), NoiseFloor())
+    return _trim_rounding(_resolve(s -> _grid_coefficients(/, s, T, a, b), union(desymmetrize(space(a)), desymmetrize(space(b))))[1])
 end
 Base.:/(a::Number, b::Sequence{<:SequenceSpace}) = lmul!(a, inv(b))
 

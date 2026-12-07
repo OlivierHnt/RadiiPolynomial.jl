@@ -56,12 +56,18 @@ function (nl::Nonlinearity)(a::InfiniteSequence; codomain::Union{Nothing,Sequenc
             "the input error cannot be propagated: the Cauchy estimate needs f analytic on the disc of radius r⋆ = 1 + total_error(a) = $(ρ) around the image of the ν = $(ν) contour, and that disc meets a branch cut or a pole"))
 
     T = _image_eltype(nl.f, eltype(a))
-    evaluate(s) = _grid_coefficients(nl.f, s, T, seq_a)
-    c = codomain === nothing ? _resolve(evaluate, space(seq_a)) : evaluate(codomain)
+    # d holds all the coefficients computed by the grid of a space, and c the ones of this space
+    evaluate(s) = _grid_coefficients(nl.f, _grid_space(s, space(seq_a)), T, seq_a; grid = s)
+    if codomain === nothing
+        c, d = _resolve(evaluate, space(seq_a))
+    else
+        d = evaluate(codomain)
+        c = project(d, codomain)
+    end
 
-    ν̄ = _maybe_interval.(eltype(a), _optimize_decay(nl, c, seq_a, ν, ε, ρ))
+    ν̄ = map(μ -> _maybe_interval.(eltype(a), μ), _optimize_decay(nl, c, d, seq_a, ν, ε, ρ))
 
-    finite_err, tail_err, pert, N_v, ceiling, _ = _grid_error(nl.f, seq_a, c, ν, ε, ρ, ν̄)
+    finite_err, tail_err, pert, N_v, envelope, _ = _grid_error(nl.f, seq_a, c, d, ν, ε, ρ, ν̄)
     total_err = finite_err + tail_err + pert
 
     if any(N_v .< 0) # nothing is kept: every index is in the tail
@@ -69,7 +75,7 @@ function (nl::Nonlinearity)(a::InfiniteSequence; codomain::Union{Nothing,Sequenc
         finite_err = tail_err
     else
         N_v == Tuple(order(c)) || (c = project(c, oforder(space(c), N_v)))
-        _enclose_noise!(c, ceiling) # the noise is enclosed by its ceiling
+        _enclose!(c, envelope) # the noise is enclosed by its envelope
     end
 
     return InfiniteSequence(c, banachspace(a);

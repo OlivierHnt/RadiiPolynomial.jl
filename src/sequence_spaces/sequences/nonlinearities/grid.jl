@@ -24,17 +24,24 @@ end
 # real coefficients only when f maps real arguments to real values
 _image_eltype(f, ::Type{T}) where {T} = ifelse(Base.promote_op(f, T) <: Real, T, complex(T))
 
+# the coefficients come from an FFT: they are known down to the rounding floor
+_trim_rounding(c::Sequence) = _trim(c, NoiseLevel(c, _rounding_floor(coefficients(c))))
+
 # f ∘ a on spaces of doubling order until, in each direction, the coefficients past half the order are
-# below the noise floor, or small and not decreasing
+# below the noise floor, or small and not decreasing. `evaluate` may return more coefficients than the ones
+# of the space it is given: returns the ones of this space, and all of them
 function _resolve(evaluate, s::SequenceSpace)
     N = max.(Tuple(order(s)), 8)
     tails_prev = map(_ -> Inf, N)
     while true
-        c = evaluate(oforder(s, N))
+        sₙ = oforder(s, N)
+        d = evaluate(sₙ)
+        c = space(d) == sₙ ? d : project(d, sₙ)
         tails = _tails(c)
-        small = sqrt(eps(one(_magnitude(c)))) * _magnitude(c)
-        done = (tails .≤ _noise_floor(c)) .| ((tails .> tails_prev ./ 4) .& (tails .≤ small)) .| (N .≥ 2^12)
-        (all(done) || prod(N .+ 1) > 2^18) && return c
+        magnitude = _magnitude(coefficients(c))
+        small = sqrt(eps(one(magnitude))) * magnitude
+        done = (tails .≤ _rounding_floor(coefficients(c))) .| ((tails .> tails_prev ./ 4) .& (tails .≤ small)) .| (N .≥ 2^12)
+        (all(done) || prod(N .+ 1) > 2^18) && return c, d
         N = ifelse.(done, N, 2 .* N)
         tails_prev = tails
     end
@@ -57,7 +64,7 @@ function _apply(f, a::Sequence{<:SequenceSpace}, codomain, symmetry)
     _isconstant(a) && return _at_value(f, a, something(codomain, _output_space(space(a), symmetry)))
     T = _image_eltype(f, eltype(a))
     evaluate(s) = _grid_coefficients(f, s, T, a)
-    return codomain === nothing ? _noise_trim(_resolve(evaluate, _output_space(space(a), symmetry)), NoiseFloor()) : evaluate(codomain)
+    return codomain === nothing ? _trim_rounding(_resolve(evaluate, _output_space(space(a), symmetry))[1]) : evaluate(codomain)
 end
 
 # a constant input gives the constant f(a₀)

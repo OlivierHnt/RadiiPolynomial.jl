@@ -130,6 +130,8 @@ CollapsedDocStrings = true
 Modules = [RadiiPolynomial]
 Private = false
 Pages   = ["sequence_spaces/sequences/sequence.jl",
+    "sequence_spaces/sequences/decay.jl",
+    "sequence_spaces/sequences/noise.jl",
     "sequence_spaces/sequences/infinite_sequence.jl",
     "sequence_spaces/sequences/nonlinearities/convolution.jl",
     "sequence_spaces/sequences/nonlinearities/nonlinearity.jl",

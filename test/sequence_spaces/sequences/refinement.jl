@@ -25,19 +25,39 @@
     end
 
     @testset "polish!" begin
-        decay = [1.0, 0.5, 0.25, 0.125, 0.0625, 0.03125]
-        outlier = [1.0, 0.5, 0.25, 0.125, 0.0625, 1000.0]
-        polished = [1.0, 0.5, 0.25, 0.125, 0.0625, 0.0]
+        noise(k) = (-1)^k * (1 + k % 3) # deterministic, of order 1
+        decay = [2.0^-k for k ∈ 0:60]
 
-        # the rate 2 is fitted on the indices 0:4, and the last coefficient is zeroed when it exceeds the fit
-        @test coefficients(polish!(Sequence(Taylor(5), copy(outlier)))) == polished
-        @test coefficients(polish!(Sequence(Taylor(5), copy(decay)))) == decay
-        @test coefficients(polish!(Sequence(Taylor(5)^2, [outlier ; decay]))) == [polished ; decay]
+        # the coefficients under the level, 64 ulps of the largest one by default, are zeroed
+        a = polish!(Sequence(Chebyshev(60), decay .+ 1e-17 .* noise.(0:60)))
+        K = findlast(!iszero, coefficients(a))
+        @test 40 < K < 50
+        @test coefficients(a)[1:K] == (decay .+ 1e-17 .* noise.(0:60))[1:K]
+        @test polish!(copy(a)) == a
 
-        # scalar and tensor spaces are left as they are
-        s = Sequence(3.0)
-        @test polish!(s) === s
-        t = Sequence(Taylor(1) ⊗ Fourier(1, 1.0), collect(1.0:6.0))
-        @test polish!(t) === t
+        # so is a plateau above a given level
+        b = Sequence(Chebyshev(60), decay .+ 1e-8 .* noise.(0:60))
+        @test polish!(copy(b)) == b
+        @test 20 < findlast(!iszero, coefficients(polish!(copy(b), 1e-7))) < 30
+
+        # a sequence which decays above the level is left as it is, whatever the decay
+        algebraic = [inv((1.0 + k)^3) for k ∈ 0:60]
+        for c ∈ (decay[1:41], algebraic, [k ≤ 20 ? 2.0^-k : 2.0^-20 * 1.1^-(k - 20) for k ∈ 0:60], [2.0^-k * (isodd(k) ? 0.01 : 1.0) for k ∈ 0:30])
+            @test coefficients(polish!(Sequence(Taylor(length(c) - 1), copy(c)))) == c
+        end
+
+        # each direction of a tensor space, and each component of a cartesian space
+        s = Taylor(8) ⊗ Chebyshev(60)
+        t = polish!(Sequence(s, vec([50.0^-n * 2.0^-k + 1e-17 * noise(n + k) for n ∈ 0:8, k ∈ 0:60])))
+        K₂ = maximum(k for n ∈ 0:8, k ∈ 0:60 if !iszero(t[(n, k)]))
+        @test 40 < K₂ < 50
+        @test all(!iszero(t[(0, k)]) for k ∈ 0:K₂)
+        p = polish!(Sequence(Chebyshev(60)^2, [decay .+ 1e-17 .* noise.(0:60) ; algebraic]))
+        @test component(p, 1) == a
+        @test coefficients(component(p, 2)) == algebraic
+
+        # a scalar space is left as it is
+        z = Sequence(3.0)
+        @test polish!(z) === z
     end
 end

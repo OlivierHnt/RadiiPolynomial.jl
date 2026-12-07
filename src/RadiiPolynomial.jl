@@ -42,7 +42,9 @@ include("sequence_spaces/banach_spaces.jl")
 
 include("sequence_spaces/sequences/sequence.jl")
     export AbstractSequence, Sequence, coefficients, unpack, eachcomponent, component,
-        conjugacy_symmetry!, geometricweight, algebraicweight
+        conjugacy_symmetry!
+include("sequence_spaces/sequences/decay.jl")
+    export geometricweight, algebraicweight
 include("sequence_spaces/sequences/infinite_sequence.jl")
     export InfiniteSequence, sequence_norm, finite_error, tail_error, total_error, banachspace
 #- operations
@@ -53,10 +55,10 @@ include("sequence_spaces/sequences/arithmetic.jl")
     export codomain, add!, radd!, ladd!, sub!, rsub!, lsub!, rmul!, lmul!,
         rdiv!, ldiv!
 include("sequence_spaces/sequences/refinement.jl")
+include("sequence_spaces/sequences/noise.jl")
     export polish!
 #- nonlinearities
 include("sequence_spaces/sequences/nonlinearities/grid.jl")
-include("sequence_spaces/sequences/nonlinearities/noise.jl")
 include("sequence_spaces/sequences/nonlinearities/convolution.jl")
     export set_conv_algorithm, mul_bar, pow_bar
 include("sequence_spaces/sequences/nonlinearities/roots.jl")

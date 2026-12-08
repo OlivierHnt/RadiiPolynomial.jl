@@ -1,4 +1,3 @@
-# operator family over the parameter space `s_par`, with entries 1, 2, ... in column-major order
 function _lo_family(s_par, dom, codom)
     new_dom, new_codom = RadiiPolynomial._zero_space(s_par) ⊗ dom, s_par ⊗ codom
     return LinearOperator(new_dom, new_codom, reshape(collect(1.0:dimension(new_codom)*dimension(new_dom)), :, dimension(new_dom)))
@@ -12,8 +11,7 @@ function _lo_test_roundtrip(A, s_par, A_grid = to_grid(A, grid_size(s_par)))
     end
 end
 
-# the grid operator at each Chebyshev node acts as the family evaluated at that node,
-# `v` being read as constant in the parameter
+# grid element k = family evaluated at the k-th Chebyshev node
 function _lo_test_nodes(A, A_grid, v)
     v₀ = Sequence(domain(A), coefficients(v))
     m = length(A_grid)
@@ -60,7 +58,7 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         𝒯₁, ℱ₁ = Taylor(1), Fourier(1, 1.0)
         A = LinearOperator(𝒯₁, ℱ₁, zeros(3, 2))
 
-        # the domain and codomain of `A` are fixed, the argument is only checked for compatibility
+        # the argument is only checked for compatibility
         @test domain(A, ℱ₁) == domain(A, ScalarSpace()) == 𝒯₁
         @test codomain(A, 𝒯₁) == codomain(A, ScalarSpace()) == ℱ₁
         @test_throws ArgumentError domain(A, Fourier(1, 2.0))
@@ -68,7 +66,7 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
     end
 
     @testset "getindex / setindex! in numeric index coordinates" begin
-        # rows are indexed by the codomain, columns by the domain
+        # A[codomain index, domain index]
         A = LinearOperator(Taylor(2), Taylor(1), Float64[1 2 3 ; 4 5 6])
 
         @test A[0, 0] == 1.0
@@ -83,7 +81,7 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         B = copy(A)
         B[1, 2] = 999.0
         @test B[1, 2] == 999.0
-        @test A[1, 2] == 6.0 # `copy` does not alias
+        @test A[1, 2] == 6.0
 
         C = copy(A)
         C[:, 0] .= [10.0, 20.0]
@@ -97,14 +95,12 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         @test domain(sub) == codomain(sub) == Taylor(1)
         @test coefficients(sub) == [0.0 1.0 ; 10.0 11.0]
 
-        # a `view` shares the coefficients of its parent, `getindex` copies them
         vsub = view(B, Taylor(1), Taylor(1))
         @test coefficients(vsub) == coefficients(sub)
         vsub[0, 0] = -1.0
         @test B[0, 0] == -1.0
         @test coefficients(sub)[1, 1] == 0.0
 
-        # mixing a space with a plain index is unsupported
         @test_throws ErrorException B[Taylor(1), 0]
         @test_throws ErrorException B[0, Taylor(1)]
         @test_throws ErrorException view(B, Taylor(1), 0)
@@ -129,8 +125,7 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         U = unpack(A)
         @test size(U) == (2, 2)
 
-        # a component and an unpacked entry are views of the parent, whose own indices are
-        # the plain positions of the cartesian space
+        # components are views; A[i, j] uses plain positions
         c11[0, 0] = 999.0
         @test A[1, 1] == 999.0
         U[2, 2][0, 0] = 555.0
@@ -168,14 +163,14 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         Ac = copy(A)
         @test Ac == A
         Ac[0, 0] = -1.0
-        @test A[0, 0] == 1.0 # `copy` does not alias
+        @test A[0, 0] == 1.0
 
         Az = zero(A)
         @test domain(Az) == 𝒯₂ && codomain(Az) == 𝒯₃
         @test iszero(Az)
         @test !iszero(A)
 
-        # `one` is the identity on `domain(A) ∩ codomain(A)` and zero elsewhere
+        # identity on domain(A) ∩ codomain(A)
         @test coefficients(one(A)) == [1.0 0.0 0.0 ; 0.0 1.0 0.0 ; 0.0 0.0 1.0 ; 0.0 0.0 0.0]
 
         As = similar(A)
@@ -201,12 +196,12 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         A = LinearOperator(ℱ, ℱ, Float64[1 2 3 ; 4 5 6 ; 7 8 9])
         Af = float(A)
         @test eltype(Af) == Float64
-        @test domain(Af) == codomain(Af) == Fourier(1, 1.0) # the frequency is promoted too
+        @test domain(Af) == codomain(Af) == Fourier(1, 1.0)
         @test coefficients(Af) == Float64[1 2 3 ; 4 5 6 ; 7 8 9]
 
         Ac = complex(A)
         @test eltype(Ac) == ComplexF64
-        @test domain(Ac) == domain(A) # `complex` leaves the spaces untouched
+        @test domain(Ac) == domain(A)
 
         𝒯 = Taylor(1)
         B = LinearOperator(𝒯, 𝒯, ComplexF64[1+2im 3-1im ; 0+1im 2+0im])
@@ -217,7 +212,6 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         D = LinearOperator(𝒯, Taylor(0), [10.0 20.0])
         E = LinearOperator(𝒯, Taylor(0), [1.0 2.0])
         @test coefficients(complex(D, E)) == ComplexF64[10+1im 20+2im]
-        # the parts are paired on the sums of the spaces, not position by position
         E₂ = LinearOperator(Taylor(2), Taylor(0), [1.0 2.0 3.0])
         @test coefficients(complex(D, E₂)) == ComplexF64[10+1im 20+2im 3im]
     end
@@ -256,8 +250,7 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
     end
 
     @testset "getcoefficient with SymmetricSpace index coordinates" begin
-        # evensym: a₋ₖ = aₖ, with representatives 0 and 1. A column of a representative sums its
-        # orbit and a row averages its orbit.
+        # evensym (a₋ₖ = aₖ): columns sum their orbit, rows average it
         ℱ = Fourier(1, 1.0)
         es = evensym(ℱ)
         es2 = evensym(Fourier(2, 1.0))
@@ -268,7 +261,6 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         P = LinearOperator(es, ℱ, Float64[1 2 ; 3 4 ; 5 6])
         Q = LinearOperator(ℱ, es, Float64[1 2 3 ; 4 5 6])
         cases = (
-            # plain operator read in symmetric coordinates
             (A, (es, 1), (es, 1), (9 + 7 + 3 + 1) / 2),
             (A, (es, 0), (es, 0), 5.0),
             (A, (es, 1), (es, 0), (8 + 2) / 2),
@@ -277,11 +269,9 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
             (A, (ℱ, 0), (es, 0), 5.0),
             (A, (es, 1), (ℱ, 0), (8 + 2) / 2),
             (A, (es, 0), (ℱ, 0), 5.0),
-            # the coefficients vanish outside the truncation of the operator
             (A, (es2, 2), (es2, 2), 0.0),
             (A, (es2, 1), (es2, 1), 10.0),
-            # symmetric operator read in full coordinates: the column of -1 is the one of its
-            # representative 1 divided by the size of the orbit
+            # column -1 = column of representative 1 / orbit size
             (B, (ℱ, -1), (ℱ, -1), 4 / 2),
             (B, (ℱ, -1), (ℱ, 1), 4 / 2),
             (B, (ℱ, 0), (ℱ, 0), 1.0),
@@ -318,9 +308,8 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
 
         @testset "Add" begin
             S = Add(A, B)
-            @test domain(S, Taylor(5)) == 𝒯₂ # union of the domains
-            @test codomain(S, 𝒯₂) == 𝒯₃ # union of the codomains 𝒯₃ and 𝒯₁
-            # an undefined summand makes the whole sum undefined
+            @test domain(S, Taylor(5)) == 𝒯₂
+            @test codomain(S, 𝒯₂) == 𝒯₃
             @test codomain(Add(A, Evaluation(0.5)), 𝒯₂) == 𝒯₃
             @test domain(Add(A, Evaluation(0.5)), 𝒯₃) == UndefSpace()
         end
@@ -338,8 +327,7 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         @test A[(Taylor(2), 0), (Taylor(2), 0)] == 1.0
         @test A[(Taylor(2), 1), (Taylor(2), 2)] == 6.0
 
-        # on a tensor product a plain index is itself a tuple of integers, which must not be
-        # confused with a space+index tuple
+        # on a tensor space a plain index is itself a tuple
         𝒮 = Taylor(1) ⊗ Chebyshev(1)
         B = LinearOperator(𝒮, 𝒮, Matrix{Float64}(reshape(1:16, 4, 4)))
         @test B[(0, 0), (1, 1)] == B[(𝒮, (0, 0)), (𝒮, (1, 1))] == 13.0
@@ -402,7 +390,6 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         end
 
         @testset "empty inner domain: reduces to the sequence case" begin
-            # a family of columns is a family of sequences, without a `ScalarSpace` wrapper
             s = s_par ⊗ codom
             A_grid = to_grid(LinearOperator(RadiiPolynomial._zero_space(s_par), s, reshape(collect(1.0:dimension(s)), :, 1)), grid_size(s_par))
             @test eltype(A_grid) <: Sequence
@@ -410,15 +397,15 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         end
 
         @testset "error paths" begin
-            # the codomain must start with the parameter factor
+            # codomain does not start with the parameter factor
             @test_throws ArgumentError to_grid(LinearOperator(Taylor(1), Fourier(1, 1.0), ones(3, 2)), (2,))
-            # the leading factors of the domain must be the zero space of the parameter
+            # domain does not start with the zero space of the parameter
             @test_throws ArgumentError to_grid(LinearOperator(Chebyshev(1) ⊗ Taylor(1), Chebyshev(2) ⊗ Fourier(1, 1.0), ones(9, 4)), (3,))
-            # the grid elements must share their domain and codomain
+            # grid elements with different domains
             X₁ = LinearOperator(Taylor(1), Taylor(1), ones(2, 2))
             X₂ = LinearOperator(Taylor(2), Taylor(1), ones(2, 3))
             @test_throws ArgumentError to_coef([X₁, X₂], Chebyshev(1))
-            # the grid has one dimension per factor of the parameter space
+            # 2D grid for a 1D parameter space
             @test_throws ArgumentError to_coef(fill(X₁, 2, 2), Chebyshev(1))
         end
     end
@@ -468,10 +455,10 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         end
 
         @testset "error paths" begin
-            # the leading factors of the domain must be the zero space of the parameter
+            # domain block not on the zero space of the parameter
             dom_bad = (s_par ⊗ Taylor(1)) × (X₀ ⊗ Fourier(1, 1.0))
             @test_throws ArgumentError to_grid(LinearOperator(dom_bad, codom, ones(dimension(codom), dimension(dom_bad))), (3,))
-            # the grid elements must match the domain and codomain of the destination
+            # grid codomain differs from the destination
             @test_throws ArgumentError to_coef!(zeros(ComplexF64, dom, s_par ⊗ Fourier(1, 1.0)), A_grid)
         end
     end

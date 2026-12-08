@@ -1,6 +1,4 @@
-# The action of an operator agrees across its entry points: the functor, `mul!`, the materialized
-# matrix and the in-place method `inplace!(c, a)` when given. Every output starts from `Inf`
-# coefficients so that a coefficient left unwritten is caught.
+# all entry points agree; the `Inf` fill catches an unwritten coefficient
 function test_action(𝒪, a, expected; inplace! = nothing, cmp = ==)
     codom, T = space(expected), eltype(expected)
     @testset let 𝒪 = 𝒪, dom = space(a)
@@ -12,7 +10,6 @@ function test_action(𝒪, a, expected; inplace! = nothing, cmp = ==)
     return nothing
 end
 
-# constructors, accessor and guards of an operator carrying one value per dimension
 function test_valued_operator(𝒪)
     @test 𝒪(2.0) isa 𝒪{Float64}
     @test value(𝒪(2.0)) == 2.0
@@ -23,7 +20,6 @@ function test_valued_operator(𝒪)
     return nothing
 end
 
-# constructors, order accessor and algebra shared by `Derivative` and `Integral`
 function _calculus_test_algebra(𝒪)
     @test order(𝒪(1)) == 1
     @test order(𝒪(1, 2)) == (1, 2) == order(𝒪((1, 2)))
@@ -41,8 +37,7 @@ function _calculus_test_algebra(𝒪)
     @test_throws ArgumentError 𝒪()
 end
 
-# Measured column norms of `op` on Chebyshev: for each j, the norm of the image of e_j restricted to
-# `head`, its remainder and its total, in `X_codom` and relative to the norm of e_j in `X_dom`
+# per column j: (head, remainder, total) norms of op(e_j), relative to |e_j|
 function _calculus_chebyshev_columns(op, head, X_dom, X_codom; J = 80)
     return map(0:J-2) do j
         e = zeros(Chebyshev(J))
@@ -53,8 +48,7 @@ function _calculus_chebyshev_columns(op, head, X_dom, X_codom; J = 80)
     end
 end
 
-# The four error factors on Chebyshev(N) are restricted column norms: the head columns j ≤ N give the
-# finite factor, the tail columns give the cross (head rows) and tail (other rows) factors
+# head columns j ≤ N: finite; tail columns: cross (head rows), tail (other rows)
 function _calculus_test_chebyshev_factors((finite, cross, tail, total), X, N, cols, α = 1)
     s = Chebyshev(N)
     @test finite(X, s, α) ≈ maximum(c[1] for c ∈ cols[1:N+1])   rtol=1e-12
@@ -63,7 +57,7 @@ function _calculus_test_chebyshev_factors((finite, cross, tail, total), X, N, co
     @test total(X, s, α)  ≈ maximum(c[3] for c ∈ cols)          rtol=1e-12
 end
 
-# an image error combines the input errors (0.5, 0.25, 0.75) through the four factors
+# input errors (finite, tail, total) = (0.5, 0.25, 0.75)
 function _calculus_test_triangular(r, (finite, cross, tail, total), X, s, α = 1)
     κf, κc, κt, κo = finite(X, s, α), cross(X, s, α), tail(X, s, α), total(X, s, α)
     @test finite_error(r) == κf * 0.5 + κc * 0.25

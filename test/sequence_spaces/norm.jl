@@ -1,4 +1,4 @@
-# a weight on `Fourier` which is not even in the index, equal to itself
+# a Fourier weight which is not even in the index
 struct _OddWeight <: Weight end
 RadiiPolynomial._getindex(::_OddWeight, ::Fourier, i::Int) = 2.0^i
 Base.:(==)(::_OddWeight, ::_OddWeight) = true
@@ -33,14 +33,12 @@ _norm_desymmetrized(a, X) = norm(Projection(desymmetrize(space(a))) * a, X)
         @test opnorm(A, Inf) == opnorm(A, EllInf()) == opnorm(A) == 7.0   # max row sum
         @test_throws ArgumentError opnorm(A, 3)
 
-        # `norm` is only defined for a `Sequence`
         @test_throws ArgumentError norm(A)
         @test_throws ArgumentError norm(A, Ell1())
         @test_throws ArgumentError norm(A, Ell1(), EllInf())
     end
 
-    # Weight of the index i: νⁱ (geometric), (1+|i|)ᵖ (algebraic), 1+i² (Bessel). The weight of a
-    # nonzero Chebyshev order is doubled.
+    # weights: νⁱ, (1+|i|)ᵖ, 1+i² (Bessel); doubled for a Chebyshev order > 0
     @testset "$(nameof(typeof(space(a))))" for (a, values) ∈ (
             Sequence(Taylor(3), [1.0, -2.0, 3.0, -4.0]) => (
                 Ell1() => 10.0, Ell2() => sqrt(30.0), EllInf() => 4.0,
@@ -75,7 +73,6 @@ _norm_desymmetrized(a, X) = norm(Projection(desymmetrize(space(a))) * a, X)
         @test norm(Sequence(Taylor(1), [1.0 + 1.0im, 2.0 - 1.0im]), Ell1()) == sqrt(2.0) + sqrt(5.0)
         @test norm(Sequence(Fourier(1, 1.0), ComplexF64[1.0 + 1.0im, 2.0, 1.0 - 1.0im]), Ell1()) == 2sqrt(2.0) + 2.0
 
-        # thin coefficients and a thin rate give a thin norm
         b = Sequence(Taylor(1), interval.([1.0, -2.0]))
         @test isequal_interval(norm(b, Ell1(GeometricWeight(interval(2.0)))), interval(5.0))
 
@@ -84,8 +81,7 @@ _norm_desymmetrized(a, X) = norm(Projection(desymmetrize(space(a))) * a, X)
     end
 
     @testset "TensorSpace" begin
-        # with unit coefficients the norm factors over the dimensions:
-        # (1 + 2) for Taylor(1), (1 + 1 + 1) for Fourier(1), (1 + 2·2³) for Chebyshev(1)
+        # 153 = (1 + 2) (1 + 1 + 1) (1 + 2·2³)
         s = Taylor(1) ⊗ Fourier(1, 1.0) ⊗ Chebyshev(1)
         a = Sequence(s, ones(dimension(s)))
         w = (GeometricWeight(2.0), IdentityWeight(), AlgebraicWeight(3.0))
@@ -93,7 +89,7 @@ _norm_desymmetrized(a, X) = norm(Projection(desymmetrize(space(a))) * a, X)
         @test norm(a, Ell2(w)) == sqrt(153.0)
         @test norm(a, EllInf(w)) == 32.0   # 2 · 1 · 16
 
-        # the identity weight is the only lone weight applied to every dimension, and the Chebyshev doubling is kept
+        # a lone identity weight applies to every dimension
         b = ones(Chebyshev(2) ⊗ Chebyshev(2))
         @test norm(b, Ell1()) == norm(b, Ell1((IdentityWeight(), IdentityWeight()))) == 25.0   # (1+2+2)²
         @test norm(b, Ell2()) == 5.0
@@ -103,8 +99,7 @@ _norm_desymmetrized(a, X) = norm(Projection(desymmetrize(space(a))) * a, X)
     end
 
     @testset "SymmetricSpace" begin
-        # The weight of a representative is summed over its orbit. A Fourier reflection folds ±k
-        # together, a Taylor or Chebyshev parity only restricts the indices.
+        # weights summed over the orbit: {k, -k} on Fourier, {k} on Taylor, Chebyshev
         @testset "evensym and oddsym: $s" for (s, idx, value) ∈ (
                 (evensym(Fourier(3, 1.0)), [0, 1, 2, 3], 19.0),   # 1 + 2·(2 + 3 + 4)
                 (oddsym(Fourier(3, 1.0)), [1, 2, 3], 12.0),       # 2·(1 + 2 + 3)
@@ -118,7 +113,7 @@ _norm_desymmetrized(a, X) = norm(Projection(desymmetrize(space(a))) * a, X)
         @test norm(Sequence(evensym(Fourier(3, 1.0)), [1.0, 2.0, 3.0, 4.0]), Ell1(GeometricWeight(2.0))) == 97.0
 
         @testset "d4sym" begin
-            # the orbit of (0,0) has 1 element, the orbits of (1,0) and (1,1) have 4
+            # orbit lengths 1, 4, 4
             s = d4sym(Fourier(1, 1.0) ⊗ Fourier(1, 1.0))
             @test collect(indices(s)) == [(0, 0), (1, 0), (1, 1)]
             a = Sequence(s, [1.0, 2.0, 3.0])
@@ -141,7 +136,7 @@ _norm_desymmetrized(a, X) = norm(Projection(desymmetrize(space(a))) * a, X)
                 # weights that the symmetry does not preserve
                 evensym(Fourier(2, 1.0)) => (Ell1(_OddWeight()),),
                 d4sym(Fourier(2, 1.0) ⊗ Fourier(2, 1.0)) => (Ell1(odd), EllInf(odd)),
-                # the swap exchanges a Taylor index with a Chebyshev index, whose weight is doubled
+                # the swap exchanges a Taylor and a (doubled) Chebyshev index
                 SymmetricSpace(Taylor(2) ⊗ Chebyshev(2), swap) => (Ell1(id), EllInf(id)),
                 Chebyshev(2) ⊗ Chebyshev(2) ⊗ evensym(Fourier(2, 1.0)) => (
                     Ell1(), Ell1((GeometricWeight(1.1), GeometricWeight(1.2), GeometricWeight(1.3)))),
@@ -156,7 +151,7 @@ _norm_desymmetrized(a, X) = norm(Projection(desymmetrize(space(a))) * a, X)
         end
 
         @testset "dual norm and operator norm" begin
-            # both are attained at the basis vectors, whose norms are those of their desymmetrization
+            # attained at the basis vectors
             s = d4sym(Fourier(2, 1.0) ⊗ Fourier(2, 1.0))
             n = dimension(s)
             e = [Sequence(s, Float64.(1:n .== i)) for i ∈ 1:n]
@@ -188,13 +183,11 @@ _norm_desymmetrized(a, X) = norm(Projection(desymmetrize(space(a))) * a, X)
             @test norm(b, NormedCartesianSpace(Ell1(), Ell2())) == sqrt(2.0^2 + 8.0^2)
             @test opnorm(A, NormedCartesianSpace(Ell1(), Ell2())) == sqrt(2.0^2 + 5.0^2)
 
-            # the dual of an outer ℓ¹ is a maximum over the blocks, the dual of an outer ℓ∞ is a sum,
-            # and likewise within a block
+            # dual of ℓ¹: max over the blocks; dual of ℓ∞: sum
             @test opnorm(A, NormedCartesianSpace((Ell1(), Ell1()), Ell1())) == 5.0     # max(2, max(5, 3))
             @test opnorm(A, NormedCartesianSpace((Ell1(), EllInf()), Ell1())) == 8.0   # max(2, 5 + 3)
             @test opnorm(A, NormedCartesianSpace((Ell1(), Ell1()), EllInf())) == 7.0   # 2 + max(5, 3)
 
-            # three factors: the recursion unwinds through every level
             dom3 = ScalarSpace() × Taylor(1) × Taylor(1)
             b3 = Sequence(dom3, [2.0, -5.0, 3.0, 1.0, -1.0])
             A3 = LinearOperator(dom3, ScalarSpace(), reshape([2.0, -5.0, 3.0, 1.0, -1.0], 1, 5))
@@ -216,8 +209,7 @@ _norm_desymmetrized(a, X) = norm(Projection(desymmetrize(space(a))) * a, X)
             w = (GeometricWeight(1.0), GeometricWeight(1.0), GeometricWeight(1.0))
             X = NormedCartesianSpace((EllInf(), NormedCartesianSpace(Ell1(w), EllInf())), EllInf())
 
-            # the second block dominates: its coefficients of Chebyshev order 0 have weight 1,
-            # those of Chebyshev order 1 have weight 2
+            # second block: weight 1 at Chebyshev order 0, 2 at order 1
             @test norm(a, X) == 2+4+6+3+5+7 + 2*(8+10+12+9+11+13) == 153.0
             @test opnorm(A, X, X) == 18.0
         end
@@ -237,8 +229,7 @@ _norm_desymmetrized(a, X) = norm(Projection(desymmetrize(space(a))) * a, X)
         @test opnorm(ℳ, Ell1()) == norm(s, Ell1()) == 6.0
         @test opnorm(ℳ, Ell1(GeometricWeight(2.0)), Ell1()) == norm(s, Ell1()) == 6.0
         @test_throws DomainError opnorm(ℳ, Ell1(), Ell1(GeometricWeight(2.0)))
-        # only ℓ¹ is a Banach algebra under convolution: on ℓ² and ℓ^∞ the norm of the sequence is not a bound,
-        # the multiplication by 1 + e^{iθ} has norm 2
+        # only ℓ¹ is a Banach algebra: multiplication by 1 + e^{iθ} has norm 2
         @test_throws MethodError opnorm(ℳ, Ell2(GeometricWeight(2.0)))
         @test_throws MethodError opnorm(ℳ, EllInf())
         b = Sequence(Fourier(1, 1.0), [0.0im, 1.0, 1.0])
@@ -259,11 +250,10 @@ _norm_desymmetrized(a, X) = norm(Projection(desymmetrize(space(a))) * a, X)
         a = InfiniteSequence(seq, X0; finite_error = 0.01, tail_error = 0.02)
 
         @test norm(seq, X0) == 3.0
-        @test a.full_norm == norm(a) == norm(a, X0) == 3.03   # the norm of the sequence plus the total error
+        @test a.full_norm == norm(a) == norm(a, X0) == 3.03   # norm of the sequence + total error
 
-        # in a space where `banachspace(a)` embeds, the sharper of the two available bounds
         @test norm(a, Ell1(GeometricWeight(1.5))) == 1 + 0.5 * 1.5 + 0.25 * 1.5^2 + 0.03 == 2.3425
-        # ℓ¹_ν shrinks as ν grows, so a bound says nothing about the norm for a larger rate
+        # ℓ¹_ν shrinks as ν grows
         @test_throws DomainError norm(a, Ell1(GeometricWeight(3.0)))
 
         b = InfiniteSequence(seq, Ell1(); tail_error = 0.1)

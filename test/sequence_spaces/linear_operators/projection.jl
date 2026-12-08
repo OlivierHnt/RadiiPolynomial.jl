@@ -2,7 +2,7 @@
 
     𝒯 = Taylor(2)
     ℱ = Fourier(2, 1.0)
-    # reflection in x on a two-dimensional lattice, and a reflection with a cocycle factor which is not ±1
+    # reflection in x (2D), and a reflection with cocycle factor ≠ ±1
     reflection_x = Group(GroupElement(LatticeAut([-1 0 ; 0 1]), Cocycle(0//1, Rational{Int}[0//1, 0//1])))
     third = SymmetricSpace(ℱ, Group(GroupElement(LatticeAut([-1;;]), Cocycle(0//1, Rational{Int}[1//3]))))
 
@@ -11,7 +11,6 @@
         @test domain(Π) == codomain(Π) == 𝒯
         @test coefficients(Π) == LinearOperator(𝒯, 𝒯, [1.0 0.0 0.0 ; 0.0 1.0 0.0 ; 0.0 0.0 1.0])
 
-        # the projected space is returned whenever the argument is compatible with it
         @test domain(Π, Taylor(5)) == 𝒯
         @test_throws ArgumentError domain(Projection(ℱ), Fourier(2, 2.0))
     end
@@ -67,10 +66,10 @@
             @test project(af, ℱe3) == Sequence(ℱe3, [1.0, 2.0, 0.0, 0.0])
             @test project(project(af, ℱe3), ℱe1) == af
 
-            # across symmetry groups this is the orthogonal projection: the even part of an odd sequence vanishes
+            # even part of an odd sequence
             @test project(Sequence(oddsym(Taylor(2)), [10.0]), 𝒯e4) == Sequence(𝒯e4, zeros(3))
 
-            # and it is the identity when the target symmetry is a subgroup
+            # reflection_x ⊂ d4: nothing is lost
             𝒯² = Fourier(1, 1.0) ⊗ Fourier(1, 1.0)
             ex = SymmetricSpace(𝒯², reflection_x)
             ad4 = Sequence(d4sym(𝒯²), [1.0, 2.0, 3.0])
@@ -81,7 +80,6 @@
             @test project(sine, evensym(ℱ)) == Sequence(evensym(ℱ), zeros(3))
             @test project(sine, oddsym(ℱ)) == Sequence(oddsym(ℱ), [1.0, 0.0])
             @test project(Sequence(ℱ, [1.0, 2.0, 3.0, 4.0, 5.0]), evensym(ℱ)) == Sequence(evensym(ℱ), [3.0, 3.0, 3.0])
-            # a sequence carrying the symmetry round trips exactly, even over orbits of size 8
             ae2 = Sequence(evensym(ℱ), [1.0, 0.5, 0.2])
             @test project(project(ae2, ℱ), evensym(ℱ)) == ae2
             @test project(project(ad4, 𝒯²), d4sym(𝒯²)) == ad4
@@ -92,7 +90,7 @@
             xe, xo = Sequence(es, [1.0, 0.5, 0.2]), Sequence(os, [0.5, 0.2])
             A = project(Multiplication(Sequence(ℱ, [0.0, 0.3, 1.0, 0.3, 0.0])), ℱ, ℱ) # equivariant
             N = LinearOperator(ℱ, ℱ, reshape(1.0:25.0, 5, 5)) # not equivariant
-            # the compression onto a symmetric space, in one or two steps, is desymmetrize-apply-project
+            # compression = desymmetrize, apply, project
             for (B, x) ∈ ((A, xe), (A, xo), (N, xe), (N, xo))
                 s = space(x)
                 y = project(B * project(x, ℱ), s)
@@ -101,22 +99,19 @@
                 @test (Projection(s) * B) * Projection(s) * x ≈ y
                 @test B * x ≈ B * project(x, ℱ)
             end
-            # a column collects its orbit (x₋₁ = x₁ for a cosine series) while a row averages its orbit
+            # columns sum their orbit, rows average it
             @test coefficients(A * Projection(es))[:, 2] == coefficients(A)[:, 2] + coefficients(A)[:, 4]
             @test coefficients(project(A, es, es)) == [1.0 0.6 0.0 ; 0.3 1.0 0.3 ; 0.0 0.3 1.0]
             @test coefficients(Projection(es) * N)[2, :] == (coefficients(N)[2, :] + coefficients(N)[4, :]) / 2
-            # desymmetrizing one side of a symmetric operator agrees with the equivariant original
             Aes = project(A, es, es)
             @test Aes * Projection(ℱ) ≈ Projection(es) * A
             @test Projection(ℱ) * Aes ≈ A * Projection(es)
             @test project(Aes, ℱ, ℱ) ≈ project(Projection(ℱ) * Aes, ℱ, ℱ)
-            # enlarging zero-pads
             es3 = evensym(Fourier(3, 1.0))
             @test coefficients(project(A, es3, es3)) == [coefficients(Aes) zeros(3) ; zeros(1, 4)]
-            # composing operators with different symmetries projects the inner one onto the domain of the outer one
             @test (A * Aes) * xe ≈ A * project(Aes * xe, ℱ)
             @test (Aes * A) * project(xe, ℱ) ≈ Aes * project(A * project(xe, ℱ), es)
-            # a weaker symmetry (reflections in x ⊂ d4) is read from the stored coefficients, as the full compression would
+            # reflection_x ⊂ d4
             𝒯² = Fourier(1, 1.0) ⊗ Fourier(1, 1.0)
             ex = SymmetricSpace(𝒯², reflection_x)
             Ad4 = LinearOperator(d4sym(𝒯²), d4sym(𝒯²), [1.0 2.0 3.0 ; 4.0 5.0 6.0 ; 7.0 8.0 9.0])
@@ -124,8 +119,7 @@
             for (dom, codom) ∈ ((ex, ex), (𝒯², ex), (ex, 𝒯²))
                 @test project(Ad4, dom, codom) ≈ project(Afull, dom, codom)
             end
-            # a scalar side is read as the zero space of the other side: a functional sums the orbits of its domain
-            # and a column averages the orbits of its codomain
+            # scalar side: a functional sums orbits, a column averages them
             a = Sequence(ℱ, [0.1, -0.2, 1.0, 0.4, 0.3])
             @test (project(adjoint(a), es, ScalarSpace()) * xe)[1] ≈ (adjoint(a) * project(xe, ℱ))[1]
             @test project(LinearOperator(a), ScalarSpace(), es) == LinearOperator(project(a, es))
@@ -138,19 +132,18 @@
             ts = SymmetricSpace(ℱ₁, symmetry(ℱ₁)) # trivial group
             U = UniformScalingOperator(1.0)
             Iℱ = project(U, ℱ₁, ℱ₁)
-            # the identity between different symmetries is the orthogonal projection, however it is materialized
+            # across symmetries the identity is the orthogonal projection
             @test coefficients(project(U, ℱ₁, es)) == coefficients(project(Iℱ, ℱ₁, es)) == [0.0 1.0 0.0 ; 0.5 0.0 0.5]
             @test coefficients(project(U, ts, os)) == coefficients(project(Iℱ, ℱ₁, os)) == [-0.5 0.0 0.5]
             A = LinearOperator(ℱ₁, es, zeros(2, 3))
             @test coefficients(one(A)) == coefficients(project(A + I, ℱ₁, es)) == [0.0 1.0 0.0 ; 0.5 0.0 0.5]
-            # a diagonal operator maps a space to itself: across symmetries it is materialized first, then compressed
+            # a diagonal operator cannot be projected across symmetries directly
             struct _LatticeDiag <: RadiiPolynomial.AbstractDiagonalOperator end
             RadiiPolynomial.getcoefficient(::_LatticeDiag, (codom, i)::Tuple{VectorSpace,Any}, (dom, j)::Tuple{VectorSpace,Any}, ::Type{T}) where {T} =
                 ifelse(i == j, convert(T, 2), zero(T))
             D = _LatticeDiag()
             @test_throws ArgumentError project(D, ℱ₁, es, Float64)
             @test coefficients(project(project(D, ℱ₁, ℱ₁, Float64), ℱ₁, es)) == [0.0 2.0 0.0 ; 1.0 0.0 1.0]
-            # the composition of projections is the projection onto the intersection
             @test (Projection(es) * Projection(ℱ₁)).space == (Projection(ℱ₁) ∘ Projection(es)).space == es
         end
 
@@ -159,7 +152,6 @@
             b = project(a, Taylor(3), Interval{Float64})
             @test b == Sequence(Taylor(3), interval.([1.0, 2.0, 0.0, 0.0]))
             @test all(isguaranteed, coefficients(b))
-            # a projection carries its own coefficient type
             @test eltype(Projection(𝒯, Complex{Interval{Float64}}) * a) == Complex{Interval{Float64}}
         end
     end
@@ -180,7 +172,6 @@
             @test project!(fill(Inf, Taylor(2), Taylor(2)), A) == enlarged
             @test project(A, Taylor(0), Taylor(0)) == LinearOperator(Taylor(0), Taylor(0), [1.0;;])
 
-            # each block of a cartesian operator is resized on its own
             B = LinearOperator(Taylor(1)^2, Taylor(1)^2, Float64[1 2 0 0 ; 3 4 0 0 ; 0 0 5 6 ; 0 0 7 8])
             @test project(B, Taylor(2)^2, Taylor(2)^2) == LinearOperator(Taylor(2)^2, Taylor(2)^2,
                 [1.0 2.0 0.0 0.0 0.0 0.0
@@ -193,7 +184,6 @@
         end
 
         @testset "custom AbstractLinearOperator: the three documented methods suffice" begin
-            # `domain`, `codomain` and the 3-argument `getcoefficient` are enough to materialize
             struct _MyDiagOp <: AbstractLinearOperator end
             RadiiPolynomial.domain(A::_MyDiagOp, codom::Taylor) = codom
             RadiiPolynomial.codomain(A::_MyDiagOp, dom::Taylor) = dom
@@ -204,16 +194,13 @@
             expected = LinearOperator(𝒯, 𝒯, [1.0 0.0 0.0 ; 0.0 0.5 0.0 ; 0.0 0.0 1/3])
             @test A * Projection(𝒯) == Projection(𝒯) * A == project(A, 𝒯, 𝒯) == expected
             @test RadiiPolynomial.getcoefficient(A, (𝒯, 1), (𝒯, 1), Float64) == 0.5
-            # the entries are assumed to be representable in the requested type, `Float64` by default
             @test eltype(project(A, 𝒯, 𝒯)) == Float64
             @test eltype(Projection(𝒯, ComplexF64) * A) == ComplexF64
             @test eltype(project(A, 𝒯, 𝒯, ComplexF64)) == ComplexF64
         end
 
         @testset "custom AbstractLinearOperator with an undefined codomain" begin
-            #= `A = (I - S/2)⁻¹ = Σₖ Sᵏ/2ᵏ` with `S` the shift `xʲ ↦ xʲ⁺¹`: every column is
-               infinite, so `codomain` returns `UndefSpace()` and the operator can only be
-               materialized once a codomain truncation is supplied. =#
+            # A = (I - S/2)⁻¹ = Σₖ Sᵏ/2ᵏ, S the shift: columns are infinite
             struct _MyResolvent <: AbstractLinearOperator end
             RadiiPolynomial.domain(::_MyResolvent, codom::SequenceSpace) = codom
             RadiiPolynomial.codomain(::_MyResolvent, ::SequenceSpace) = UndefSpace()
@@ -225,40 +212,34 @@
             Π₁, Π₂ = Projection(𝒯₁), Projection(𝒯₂)
             expected = LinearOperator(𝒯₁, 𝒯₂, [1.0 0.0 ; 0.5 1.0 ; 0.25 0.5])
 
-            # the supplied codomain is the truncation, and compatibility is checked through the domain
             @test project(A, 𝒯₁, 𝒯₂) == Π₂ * A * Π₁ == expected
             @test_throws ArgumentError project(A, Fourier(1, 1.0), 𝒯₂)
-            # a left projection infers the domain from the codomain
             @test Π₂ * A == LinearOperator(𝒯₂, 𝒯₂, [1.0 0.0 0.0 ; 0.5 1.0 0.0 ; 0.25 0.5 1.0])
-            # a right projection alone has nothing to materialize: the pair is wrapped lazily
             r = A * Π₁
             @test r isa ComposedOperator
             @test r.outer === A
             @test r.inner === Π₁
             @test Π₂ * r == expected
-            # hence the action on a sequence needs a codomain
+            # the codomain is undefined
             a = Sequence(𝒯₁, [1.0, 2.0])
             @test_throws ArgumentError A * a
             @test Π₂ * A * a == expected * a == Sequence(𝒯₂, [1.0, 2.5, 1.25])
 
-            # lazy arithmetic propagates the undefined codomain
             M = Multiplication(Sequence(Taylor(0), [2.0]))
             S = I - A * M
             @test codomain(S, 𝒯₁) == UndefSpace()
             @test domain(S, 𝒯₂) == 𝒯₂
             @test project(S, 𝒯₁, 𝒯₂) == Π₂ * S * Π₁ == LinearOperator(𝒯₁, 𝒯₂, [1.0 0.0 ; 0.0 1.0 ; 0.0 0.0] - 2coefficients(expected))
-            # composing on either side: the intermediate truncation is the codomain of the inner
-            # operator, or the domain of the outer operator when the former is undefined
+            # intermediate space: codomain of the inner, else domain of the outer
             @test project(A ∘ M, 𝒯₁, 𝒯₂) == project(M ∘ A, 𝒯₁, 𝒯₂) == 2expected
-            # the type of the outer operator is still inferred when the intermediate space is undefined
             Mc = Multiplication(Sequence(Taylor(0), [2.0im]))
             @test eltype(project(Mc ∘ A, 𝒯₁, 𝒯₂)) == ComplexF64
             @test M * A isa ComposedOperator
             @test project(M * project(A, 𝒯₁, 𝒯₂), 𝒯₁, 𝒯₂) == 2expected
-            # both truncations undefined: nothing can be materialized
+            # both intermediate spaces are undefined
             @test_throws ArgumentError project(Evaluation(0.5) ∘ A, 𝒯₁, Taylor(0))
 
-            # a block with an undefined codomain makes the matrix product elementwise
+            # undefined codomain: the matrix product is elementwise
             v = [A 2.0] * Projection(𝒯₁ × 𝒯₁)
             @test v[1,1] isa ComposedOperator
             @test v[1,2] == LinearOperator(𝒯₁, 𝒯₁, [2.0 0.0 ; 0.0 2.0])
@@ -273,13 +254,12 @@
 
             D = _ScalarDiag(2.0)
             @test project!(fill(Inf, 𝒯, 𝒯), D) == LinearOperator(𝒯, 𝒯, [2.0 0.0 0.0 ; 0.0 2.0 0.0 ; 0.0 0.0 2.0])
-            # the rows 3 and 4 of a larger codomain are zero
             @test project!(fill(Inf, 𝒯, Taylor(4)), D) == LinearOperator(𝒯, Taylor(4),
                 [2.0 0.0 0.0 ; 0.0 2.0 0.0 ; 0.0 0.0 2.0 ; 0.0 0.0 0.0 ; 0.0 0.0 0.0])
         end
 
         @testset "coefficient type inferred from the entries" begin
-            # custom operators defined through `getcoefficient` alone, without `_coeftype`
+            # no `_coeftype` method defined
             struct _ComplexDiag <: RadiiPolynomial.AbstractDiagonalOperator
                 λ₁ :: Complex{Interval{Float64}}
                 λ₂ :: Complex{Interval{Float64}}
@@ -296,7 +276,6 @@
             @test all(isequal_interval.(coefficients(A), coefficients(project(L, s, s, Complex{Interval{Float64}}))))
             @test eltype(L * Sequence(s, ones(16))) == Complex{Interval{Float64}}
 
-            # an operator which is not diagonal
             struct _ComplexShiftUp <: AbstractLinearOperator end
             RadiiPolynomial.codomain(::_ComplexShiftUp, s::Taylor) = Taylor(order(s) + 1)
             RadiiPolynomial.getcoefficient(::_ComplexShiftUp, (codom, i)::Tuple{Taylor,Int}, (dom, j)::Tuple{Taylor,Int}) = complex(0.0, float(i == j + 1))
@@ -330,7 +309,6 @@
         @testset "a projection on the left sets the codomain, on the right the domain" begin
             @test Π₂ * A == LinearOperator(Taylor(1), Taylor(2), [1.0 2.0 ; 3.0 4.0 ; 0.0 0.0])
             @test A * Π₂ == LinearOperator(Taylor(2), Taylor(1), [1.0 2.0 0.0 ; 3.0 4.0 0.0])
-            # the other side of an `AbstractLinearOperator` is inferred from the projected one
             @test ∂ * Π₃ == LinearOperator(Taylor(3), Taylor(2), [0.0 1.0 0.0 0.0 ; 0.0 0.0 2.0 0.0 ; 0.0 0.0 0.0 3.0])
             @test Π₃ * ∂ == LinearOperator(Taylor(4), Taylor(3),
                 [0.0 1.0 0.0 0.0 0.0
@@ -358,7 +336,6 @@
         end
 
         @testset "Projection(UndefSpace()): lazy ComposedOperator" begin
-            # over an undefined space there is nothing to materialize
             Π_undef = Projection(UndefSpace())
             for (outer, inner) ∈ ((Π_undef, ∂), (∂, Π_undef))
                 r = outer * inner
@@ -378,7 +355,6 @@
         end
 
         @testset "Projection * Matrix{<:LinearOperator}" begin
-            # the codomain of each block is resized, the domains are joined column-wise
             v11 = LinearOperator(Taylor(1), Taylor(1), [1.0 2.0 ; 3.0 4.0])
             v12 = LinearOperator(Taylor(0), Taylor(0), [5.0;;])
             v21 = LinearOperator(Taylor(1), Taylor(1), [6.0 7.0 ; 8.0 9.0])
@@ -390,7 +366,6 @@
         end
 
         @testset "Matrix{<:LinearOperator} * Projection" begin
-            # the domain of each block is resized, the codomains are joined row-wise
             v11 = LinearOperator(Taylor(1), Taylor(1), [1.0 2.0 ; 3.0 4.0])
             v12 = LinearOperator(Taylor(1), Taylor(0), [5.0 6.0])
             v21 = LinearOperator(Taylor(0), Taylor(1), reshape([7.0, 8.0], 2, 1))
@@ -409,8 +384,6 @@
     end
 
     @testset "exact ones, storage promoted with the operands" begin
-        # a default projection and `UniformScalingOperator()` carry exact ones, and the matrix
-        # holding them takes the promoted type of the operands
         s = Fourier(3, exact(1.0))
         A = LinearOperator(s, s, interval.(reshape(1.0:49.0, 7, 7)))
         guaranteed(B) = all(isguaranteed, coefficients(B))
@@ -421,14 +394,13 @@
         @test eltype(Projection(Taylor(3)) * Derivative(1)) == Int
         @test eltype(Projection(𝒯) * Sequence(𝒯, [1, 2, 3])) == Int
         @test eltype(Projection(s) - LinearOperator(s, s, ones(7, 7))) == Float64
-        # across symmetries, the orbit averages (a₋ₖ + aₖ)/2 are stored as well
+        # rows hold the averages (a₋ₖ + aₖ)/2
         @test project(Projection(ℱ), ℱ, evensym(ℱ)) == LinearOperator(ℱ, evensym(ℱ), [0.0 0.0 1.0 0.0 0.0 ; 0.0 0.5 0.0 0.5 0.0 ; 0.5 0.0 0.0 0.0 0.5])
         @test eltype(project(Projection(ℱ), ℱ, third)) == ComplexF64
     end
 
     @testset "reads across symmetries" begin
-        # a read across symmetry groups averages over the orbits: the result is floating, and
-        # complex when a cocycle factor is not ±1, whatever the types of the operands
+        # orbit averages are floating, complex when a cocycle factor is not ±1
         e = evensym(ℱ)
         a = Sequence(ℱ, [1, 2, 3, 5, 5])
         L = LinearOperator(ℱ, ℱ, Matrix{Int}(I, 5, 5))
@@ -442,7 +414,6 @@
         @test eltype(O * Projection(third)) == ComplexF64
         @test eltype(Sequence(third, [1.0, 2.0, 3.0]) + Sequence(ℱ, ones(5))) == ComplexF64
         @test eltype(Projection(third) + O) == ComplexF64
-        # between plain spaces the type is inferred
         b = Sequence(ℱ, [1.0, 2.0, 3.0, 4.0, 5.0])
         @test @inferred(project(b, Fourier(3, 1.0))) == project(b, Fourier(3, 1.0))
         @test @inferred(b + b) == 2b

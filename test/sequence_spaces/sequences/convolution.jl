@@ -1,4 +1,4 @@
-# value of `f()` under the :loop, then the :fft, convolution algorithm
+# `f()` under :loop, then :fft
 function _conv_loop_fft(f)
     try
         set_conv_algorithm(:loop)
@@ -10,13 +10,12 @@ function _conv_loop_fft(f)
     end
 end
 
-# sequence on `s` with the coefficient `f(k)` at the index `k`
 _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
 
 @testset "Convolution" begin
 
     @testset "set_conv_algorithm" begin
-        @test RadiiPolynomial.CONV_ALGORITHM[] == :loop # package default
+        @test RadiiPolynomial.CONV_ALGORITHM[] == :loop
         @test_throws ArgumentError set_conv_algorithm(:bogus)
         @test RadiiPolynomial.CONV_ALGORITHM[] == :loop
         @test set_conv_algorithm(:fft) == :fft == RadiiPolynomial.CONV_ALGORITHM[]
@@ -24,16 +23,15 @@ _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
     end
 
     @testset "$(nameof(typeof(space(a))))" for (a, b, ab, a², mb, pb) ∈ (
-            # (1+2x)(1+2x+3x²) = 1 + 4x + 7x² + 6x³ and (1+2x)² = 1 + 4x + 4x²
+            # (1+2x)(1+2x+3x²) = 1+4x+7x²+6x³, (1+2x)² = 1+4x+4x²
             (Sequence(Taylor(1), [1.0, 2.0]), Sequence(Taylor(2), [1.0, 2.0, 3.0]),
                 Sequence(Taylor(3), [1.0, 4.0, 7.0, 6.0]), Sequence(Taylor(2), [1.0, 4.0, 4.0]),
                 Sequence(Taylor(1), [1.0, 4.0]), Sequence(Taylor(1), [1.0, 4.0])),
-            # Laurent series in z = e^{iθ}: (z⁻¹+2+3z)(4z⁻¹+5+6z) and (z⁻¹+2+3z)²
+            # (z⁻¹+2+3z)(4z⁻¹+5+6z) and (z⁻¹+2+3z)²
             (Sequence(Fourier(1, 1.0), [1.0, 2.0, 3.0]), Sequence(Fourier(1, 1.0), [4.0, 5.0, 6.0]),
                 Sequence(Fourier(2, 1.0), [4.0, 13.0, 28.0, 27.0, 18.0]), Sequence(Fourier(2, 1.0), [1.0, 4.0, 10.0, 12.0, 9.0]),
                 Sequence(Fourier(1, 1.0), [13.0, 28.0, 27.0]), Sequence(Fourier(1, 1.0), [4.0, 10.0, 12.0])),
-            # the coefficients extend to negative indices by a₋ₖ = aₖ: c[k] = Σⱼ a[|k-j|] b[|j|], e.g.
-            # c[0] = a[1]b[1] + a[0]b[0] + a[1]b[1] = 9 and c[1] = a[1]b[0] + a[0]b[1] + a[1]b[2] = 10
+            # c[k] = Σⱼ a[|k-j|] b[|j|], e.g. c[0] = a[1]b[1] + a[0]b[0] + a[1]b[1] = 9
             (Sequence(Chebyshev(1), [1.0, 2.0]), Sequence(Chebyshev(2), [1.0, 2.0, 3.0]),
                 Sequence(Chebyshev(3), [9.0, 10.0, 7.0, 6.0]), Sequence(Chebyshev(2), [9.0, 4.0, 4.0]),
                 Sequence(Chebyshev(1), [9.0, 10.0]), Sequence(Chebyshev(1), [9.0, 4.0])),
@@ -42,10 +40,10 @@ _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
         @test a^2 == a * a == a²
         @test a^1 == copy(a) == a
         @test a^0 == one(a) == _conv_seq(k -> float(k == 0), space(a))
-        n = -1 # a literal exponent is lowered to `inv(a)` and never reaches the guard of `^`
+        n = -1 # a literal -1 would lower to `inv(a)`
         @test_throws DomainError a^n
 
-        # mul_bar and pow_bar truncate the product to the intersection of the spaces
+        # truncated to the intersection of the spaces
         @test mul_bar(a, b) == mb
         @test pow_bar(a, 2) == pb
         @test pow_bar(a, 3) == mul_bar(a, mul_bar(a, a))
@@ -59,7 +57,6 @@ _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
         a = Sequence(Taylor(1), [1.0, 2.0])
         @test pow_bar(a, 3) == Sequence(Taylor(1), [1.0, 6.0]) # (1+2x)³ = 1 + 6x + 12x² + 8x³
 
-        # power by squaring agrees with repeated multiplication
         c = Sequence(Taylor(1), [1.0, 1.0])
         @test all(n -> c^n == foldl(*, fill(c, n)), 2:6)
     end
@@ -71,12 +68,12 @@ _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
     end
 
     @testset "complex and interval coefficients" begin
-        # z⁻²: 1·i = i, z⁻¹: 1·1+2·i = 1+2i, z⁰: 1·2+2·1+i·i = 3, z¹: 2·2+i·1 = 4+i, z²: i·2 = 2i
+        # (z⁻¹ + 2 + iz)(iz⁻¹ + 1 + 2z)
         ac = Sequence(Fourier(1, 1.0), ComplexF64[1.0, 2.0, im])
         bc = Sequence(Fourier(1, 1.0), ComplexF64[im, 1.0, 2.0])
         @test ac * bc == Sequence(Fourier(2, 1.0), ComplexF64[im, 1+2im, 3, 4+im, 2im])
 
-        # (1/3 + (2/3)x)(1/7 + (3/7)x) = 1/21 + (5/21)x + (2/7)x² and (1/3 + (2/3)x)² = 1/9 + (4/9)x + (4/9)x²
+        # (1+2x)/3 · (1+3x)/7 = (1+5x+6x²)/21, ((1+2x)/3)² = (1+4x+4x²)/9
         ia = Sequence(Taylor(1), [interval(Float64, 1//3), interval(Float64, 2//3)])
         ib = Sequence(Taylor(1), [interval(Float64, 1//7), interval(Float64, 3//7)])
         for (c, exact) ∈ ((ia * ib, (1//21, 5//21, 2//7)), (mul_bar(ia, ib), (1//21, 5//21)), (pow_bar(ia, 2), (1//9, 4//9)))
@@ -91,7 +88,6 @@ _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
     end
 
     @testset "TensorSpace" begin
-        # the convolution of outer products is the outer product of the convolutions
         aT, bT = Sequence(Taylor(1), [1.0, 2.0]), Sequence(Taylor(2), [1.0, 2.0, 3.0])
         aC, bC = Sequence(Chebyshev(1), [1.0, 2.0]), Sequence(Chebyshev(2), [1.0, 2.0, 3.0])
         outer(x, y) = _conv_seq(((i, k),) -> x[i] * y[k], space(x) ⊗ space(y))
@@ -102,7 +98,6 @@ _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
         @test mul_bar(a, b) == outer(mul_bar(aT, bT), mul_bar(aC, bC))
     end
 
-    # the four axis-aligned modes of order 1 share one value, which is d4-invariant
     d4_full = _conv_seq(k -> float(sum(abs, k) == 1), Fourier(2, 1.0) ⊗ Fourier(2, 1.0))
     d4_sym = _conv_seq(k -> d4_full[k], d4sym(space(d4_full)))
 
@@ -129,17 +124,14 @@ _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
         geometric = _conv_seq(i -> 16.0^-i, Taylor(10))
         sparse = _conv_seq(k -> float(k == (0, 2) || k == (0, 3)), Taylor(2) ⊗ Chebyshev(3))
         products(x, y) = (x * y, x^2, x^3, mul_bar(x, y), pow_bar(x, 3))
-        product(x, y) = (x * y,) # mul_bar and pow_bar are not defined on a SymmetricSpace
+        product(x, y) = (x * y,) # no mul_bar, pow_bar on a SymmetricSpace
         cases = (
             (products, Sequence(Taylor(3), [1.0, 2.0, 0.0, 3.0]), Sequence(Taylor(3), [2.0, 0.0, 1.0, 1.0]), 1e-10),
             (products, geometric, copy(geometric), 1e-9),
-            # a geometric and an algebraic decay
             (products, _conv_seq(i -> 2.0^-i, Taylor(60)), _conv_seq(i -> inv((1.0 + i)^4), Taylor(60)), 1e-9),
-            # under :fft a symmetric sequence is expanded on its full space and the product projected back
             (product, Sequence(evensym(Taylor(2)), [1.0, 3.0]), Sequence(evensym(Taylor(2)), [2.0, 4.0]), 1e-9),
             (product, d4_sym, d4_sym, 1e-9),
-            # overlapping sparse supports: TᵢTᵢ contributes to T₀, which the cleanup of the aliased
-            # coefficients must not zero
+            # sparse: the T₀ term of TᵢTᵢ must not be zeroed
             (products, Sequence(Chebyshev(3), [0.0, 0.0, 1.0, 1.0]), Sequence(Chebyshev(3), [0.0, 0.0, 0.0, 1.0]), 1e-12),
             (products, Sequence(Taylor(3), [0.0, 0.0, 1.0, 1.0]), Sequence(Taylor(3), [0.0, 0.0, 0.0, 1.0]), 1e-12),
             (products, Sequence(Fourier(3, 1.0), [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0]), Sequence(Fourier(3, 1.0), [0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0]), 1e-12),
@@ -155,8 +147,7 @@ _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
     end
 
     @testset "banach_rounding!" begin
-        # the tail of the :fft product beyond the fitted rounding order is replaced by the Banach
-        # algebra bound, which is 0.0 for floats although the exact coefficient is positive
+        # :fft zeroes the tail past the rounding order; the exact value is > 0
         taylor = _conv_seq(i -> 16.0^-i, Taylor(10))
         algebraic = _conv_seq(i -> inv((1.0 + i)^20.0), Taylor(10))
         @test RadiiPolynomial.weight(taylor) isa RadiiPolynomial.GeometricWeight
@@ -166,7 +157,7 @@ _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
         for (a, tail) ∈ (
                 (taylor, (15,)), # rounding order 15
                 (algebraic, (7,)), # rounding order 7
-                (_conv_seq(i -> 16.0^-abs(i), Fourier(10, 1.0)), (16, -16)), # written at ±i at once
+                (_conv_seq(i -> 16.0^-abs(i), Fourier(10, 1.0)), (16, -16)),
                 # rounding order (17, 17), and 12/17 + 12/17 ≥ 1
                 (_conv_seq(((i, k),) -> 16.0^-i * 16.0^-abs(k), Taylor(6) ⊗ Fourier(6, 1.0)), ((12, 12),)),
             )
@@ -175,13 +166,12 @@ _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
             @test all(k -> fft[k] == 0.0 && loop[k] > 0, tail)
         end
 
-        # c[k] = Σⱼ a[k-j]a[j] = (k+1) 16⁻ᵏ for k ≤ 10 and 6·16⁻¹⁵ for k = 15
+        # c[k] = (k+1) 16⁻ᵏ for k ≤ 10, c[15] = 6·16⁻¹⁵
         loop, fft = _conv_loop_fft(() -> taylor * copy(taylor))
         @test fft[0] == 1.0
         @test loop[15] ≈ 6 * 16.0^-15
 
         @testset "the product is rounded relative to its scale" begin
-            # coefficients of size 1e-9 have a product below eps(Float64) in absolute terms, which is no noise
             for a ∈ (Sequence(Taylor(2), [1e-9, 2e-9, 3e-9]), _conv_seq(i -> 1e-9 * 16.0^-i, Taylor(10)))
                 loop, fft = _conv_loop_fft(() -> a * a)
                 @test coefficients(fft)[1:3] ≈ coefficients(loop)[1:3] rtol=1e-10
@@ -192,7 +182,6 @@ _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
         end
 
         @testset "interval coefficients: the rounded tail encloses the exact coefficients" begin
-            # 16⁻ⁱ is a float, so the exact convolution is a rational computed independently
             q(i) = Rational{BigInt}(1, big(16)^abs(i))
             exact_taylor(k) = sum(q(k - j) * q(j) for j ∈ max(k - 10, 0):min(k, 10))
             exact_fourier(k) = sum(q(k - j) * q(j) for j ∈ max(k - 10, -10):min(k + 10, 10))
@@ -213,7 +202,7 @@ _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
     end
 
     @testset "InfiniteSequence: product of symmetric sequences" begin
-        # the finite part carries the symmetry of the product, with the order of the full product: odd times odd is even
+        # odd × odd is even
         F = Fourier(4, 1.0)
         X = Ell1(GeometricWeight(interval(11) / interval(10)))
         ao = InfiniteSequence(interval(Sequence(oddsym(F), [0.5, 0.3, 0.2, 0.1])), X; total_error = interval(1e-6))
@@ -222,7 +211,6 @@ _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
         @test space(co) == evensym(interval(Fourier(8, 1.0)))
         @test all(k -> mid(real(project(sequence(co), interval(Fourier(8, 1.0)))[k])) ≈ mid(sequence(cp)[k]), -8:8)
         @test mid(total_error(co)) ≈ mid(total_error(cp))
-        # factors with different symmetries whose product is representable on neither
         σ = GroupElement(LatticeAut([-1;;]), Cocycle(0//1, Rational{Int}[0//1]))
         s⁺ = SymmetricSpace(F, Group(σ, GroupElement(LatticeAut([1;;]), Cocycle(0//1, Rational{Int}[1//1])))) # even modes
         s⁻ = SymmetricSpace(F, Group(σ, GroupElement(LatticeAut([1;;]), Cocycle(1//1, Rational{Int}[1//1])))) # odd modes
@@ -231,9 +219,35 @@ _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
         @test collect(indices(space(a * b))) == [1, 3, 5, 7]
     end
 
+    @testset "InfiniteSequence: the errors of a product" begin
+        # x = a + δa, y = b + δb, all ≥ 0: ‖xy - ab‖ = ‖a‖‖δb‖ + ‖b‖‖δa‖ + ‖δa‖‖δb‖
+        ā, δa = Sequence(Taylor(1), [1.0, 2.0]), Sequence(Taylor(3), [0.25, 0.0, 0.0, 0.25])
+        b̄, δb = Sequence(Taylor(2), [2.0, 1.0, 1.0]), Sequence(Taylor(4), [0.0, 0.125, 0.0, 0.0, 0.125])
+        # d = xy - ab
+        d = Sequence(Taylor(7), [0.5, 0.40625, 0.5, 0.5, 0.4375, 0.5, 0.0, 0.03125])
+        # nc = ‖ab‖, err = ‖d‖, nxy = ‖x‖‖y‖
+        @testset "$X" for (X, nc, err, nxy) ∈ ((Ell1(), 12.0, 2.875, 14.875), (Ell1(GeometricWeight(2.0)), 40.0, 34.3125, 74.3125))
+            ball(c, δ) = InfiniteSequence(c, X; finite_error = norm(project(δ, space(c)), X),
+                tail_error = norm(δ - project(project(δ, space(c)), space(δ)), X), total_error = norm(δ, X))
+            c = ball(ā, δa) * ball(b̄, δb)
+            @test sequence(c) == Sequence(Taylor(3), [2.0, 5.0, 3.0, 2.0])
+            @test sequence_norm(c) == nc
+            d_finite = project(d, space(c))
+            d_tail = d - project(d_finite, space(d))
+            @test norm(d, X) == err
+            # sound
+            @test norm(d_finite, X) ≤ finite_error(c)
+            @test norm(d_tail, X) ≤ tail_error(c)
+            @test norm(d, X) ≤ total_error(c)
+            @test nxy ≤ c.full_norm
+            # tight
+            @test max(finite_error(c), tail_error(c), total_error(c)) ≤ err
+            @test c.full_norm ≤ nxy
+        end
+    end
+
     @testset "InfiniteSequence: power by squaring" begin
-        # the coefficients and errors are dyadic, so every product below is exact and the power
-        # equals the association of `*` it is computed with, in every field
+        # dyadic data: every product is exact
         a = InfiniteSequence(Sequence(Taylor(1), [1.0, 2.0]), Ell1(); finite_error = 0.0, tail_error = 0.5, total_error = 0.5)
         a² = a * a
         for (n, ref) ∈ ((3, a * a²), (6, a² * (a² * a²)))
@@ -248,9 +262,7 @@ _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
     end
 
     @testset "interval enclosures of tensor products" begin
-        # the product is accumulated with one nested sum per dimension so that every partial sum
-        # stays small, where a flat loop over all index pairs loses about one ulp of the running sum
-        # per addition and gives enclosures an order of magnitude wider
+        # nested sums give tighter enclosures than a flat loop
         N, K = 32, 20
         S = Chebyshev(N) ⊗ Fourier(K, 1.0)
         mk(ϕ) = Sequence(S, vec([(m = 0.5^n * 0.7^abs(k) * sinpi(ϕ * (n + 1) + 0.3 * k); r = 1e-16 * 0.5^n * 0.7^abs(k); interval(m - r, m + r)) for n ∈ 0:N, k ∈ -K:K]))

@@ -1,4 +1,3 @@
-# the evaluation of `a` at `x` agrees with the value `v` across its entry points
 function test_evaluation(a, x, v; cmp = ==)
     s₀ = codomain(Evaluation(x), space(a))
     P = project(Evaluation(x), space(a), s₀, typeof(v))
@@ -14,8 +13,7 @@ function test_evaluation(a, x, v; cmp = ==)
     return nothing
 end
 
-# the evaluation on a symmetric space agrees with the evaluation of the desymmetrized sequence,
-# including the coefficients reconstructed from the symmetry of the codomain
+# compares with the evaluation of the desymmetrized sequence
 function test_symmetric_evaluation(a, x)
     full = Projection(desymmetrize(space(a))) * a
     c = evaluate(a, x)
@@ -37,7 +35,7 @@ end
         @test value(Evaluation(1.0, nothing, 2.0)) == (1.0, nothing, 2.0)
         @test_throws ArgumentError Evaluation()
 
-        # an evaluation leaves a constant, so the inner value wins and the power is trivial
+        # the inner value wins
         @test Evaluation(0.5) * Evaluation(0.25) == Evaluation(0.25)
         @test Evaluation(0.5) * Evaluation(nothing) == Evaluation(nothing) * Evaluation(0.5) == Evaluation(0.5)
         @test Evaluation(0.5)^2 == Evaluation(0.5)^3 == Evaluation(0.5)
@@ -46,7 +44,7 @@ end
         a = Sequence(Taylor(2), [1.0, 1.0, 1.0])
         @test (Evaluation(0.5)^2) * a == Evaluation(0.5) * a == 1.75
         b = Sequence(Taylor(1) ⊗ Chebyshev(1), [1.0, 2.0, 3.0, 4.0])
-        # evaluating every variable at once returns the value, one after the other a constant sequence
+        # all at once: a value; one by one: a constant sequence
         @test (Evaluation(0.5, nothing) * Evaluation(nothing, 0.25)) * b == (Evaluation(0.5, nothing) * (Evaluation(nothing, 0.25) * b))[(0, 0)]
     end
 
@@ -64,7 +62,7 @@ end
 
     @testset "Taylor" begin
         𝒯 = Taylor(2)
-        a = Sequence(𝒯, [1.0, -2.0, 3.0]) # p(t) = 1 - 2t + 3t²
+        a = Sequence(𝒯, [1.0, -2.0, 3.0])
 
         test_evaluation(a, 2.0, 9.0)
         @test evaluate!([Inf], a, 2.0) == [9.0]
@@ -87,11 +85,11 @@ end
         ℱ = Fourier(1, ω)
         a = Sequence(ℱ, ComplexF64[1.0+1.0im, 2.0+0.0im, 1.0-1.0im])
 
-        # cis(0) = 1 exactly, so a(0) = a₋₁ + a₀ + a₁
+        # a(0) = a₋₁ + a₀ + a₁
         test_evaluation(a, 0.0, 4.0 + 0.0im)
         @test coefficients(project(Evaluation(0.0), ℱ, Fourier(0, ω), ComplexF64)) == ComplexF64[1 1 1]
 
-        # cis(±π) = -1, so a(π) = a₀ - a₁ - a₋₁
+        # a(π) = a₀ - a₁ - a₋₁
         @test a(π) ≈ 0.0 atol=1e-12
 
         x = 0.7
@@ -119,7 +117,6 @@ end
 
         test_evaluation(a, 0.4, a[0] + 2*a[1]*Tk(1, 0.4) + 2*a[2]*Tk(2, 0.4); cmp = ≈)
 
-        # the values and the row operators are exact at x = 0, ±1
         for (x, v, row) ∈ ((1.0, 11.0, [1.0 2.0 2.0]), (-1.0, 3.0, [1.0 -2.0 2.0]), (0.0, -5.0, [1.0 0.0 -2.0]))
             @test a(x) == v
             @test coefficients(project(Evaluation(x), 𝒞, Chebyshev(0), Float64)) == row
@@ -136,18 +133,16 @@ end
     end
 
     @testset "TensorSpace (partial evaluation)" begin
-        # the first index runs fastest: a(0,-1)=1, a(1,-1)=2, a(0,0)=3, a(1,0)=4, a(0,1)=5, a(1,1)=6
+        # the first index runs fastest
         a = Sequence(Taylor(1) ⊗ Fourier(1, 1.0), collect(1.0:6.0))
         @test a(2.0, nothing) == evaluate(a, (2.0, nothing)) == Sequence(Taylor(0) ⊗ Fourier(1, 1.0), [5.0, 11.0, 17.0])
         @test evaluate(a, (nothing, 0.0)) == Sequence(Taylor(1) ⊗ Fourier(0, 1.0), ComplexF64[9.0, 12.0])
-        @test evaluate(a, (2.0, 0.0)) == 33.0 + 0.0im # a fully specified tuple gives a scalar
+        @test evaluate(a, (2.0, 0.0)) == 33.0 + 0.0im
         @test evaluate(a, (nothing, nothing)) == a
 
-        # Fourier as the leading factor
         d = Sequence(Fourier(1, 1.0) ⊗ Taylor(1), collect(1.0:6.0))
         @test evaluate(d, (0.0, nothing)) == Sequence(Fourier(0, 1.0) ⊗ Taylor(1), ComplexF64[6.0, 15.0])
 
-        # Chebyshev as a trailing factor of order 0, 1 and 2, at x = 0, ±1 and at a generic x
         𝒯𝒞 = Taylor(1) ⊗ Chebyshev(0)
         e2 = Sequence(Taylor(1) ⊗ Chebyshev(2), collect(1.0:6.0))
         @test evaluate(e2, (nothing, 0.5)) == Sequence(𝒯𝒞, [-1.0, 0.0]) # T₁(0.5) = 0.5, T₂(0.5) = -0.5
@@ -164,14 +159,13 @@ end
         a = Sequence(Taylor(1)^2 × Fourier(1, 1.0), collect(1.0:7.0))
         v = evaluate(a, 0.5)
         @test v isa Vector{ComplexF64}
-        @test v[1:2] == [2.0, 5.0] # the Taylor components 1 + 2x and 3 + 4x
+        @test v[1:2] == [2.0, 5.0] # 1 + 2x and 3 + 4x
         @test v == vcat(component(a, 1)(0.5), component(a, 2)(0.5))
         @test evaluate!(fill(complex(Inf), 3), a, 0.5) == v
         @test evaluate(a, nothing) == a
     end
 
     @testset "SymmetricSpace" begin
-        # p(t) = 1 + 2t² + 3t⁴
         s = evensym(Taylor(4))
         @test indices(s) == 0:2:4
         a = Sequence(s, [1.0, 2.0, 3.0])
@@ -199,7 +193,6 @@ end
         @test desymmetrize(cs4) == Fourier(0, 1.0) ⊗ Fourier(0, 1.0)
         @test indices(cs4) == [(0, 0)]
 
-        # on a symmetric tensor space only the tuple of `nothing` has a domain
         @test domain(Evaluation((0.3, nothing)), s4) == UndefSpace()
         @test domain(Evaluation((nothing, nothing)), s4) == s4
 
@@ -211,30 +204,25 @@ end
         @test a5(0.3, -0.4, 0.7) ≈ full5(0.3, -0.4, 0.7)
         @test evaluate(a5, (nothing, nothing, nothing)) == a5
 
-        # evaluating a variable whose space has order 0 is the identity
         a6 = Sequence(Chebyshev(0) ⊗ evensym(Fourier(2, 1.0)), [1.0, 2.0, 3.0])
         @test evaluate(a6, (0.3, nothing)) == a6
 
-        # the sign carried by an odd symmetry is applied along the orbit
         s7 = oddsym(Chebyshev(3)) ⊗ evensym(Fourier(2, 1.0))
         a7 = Sequence(s7, ComplexF64[1.0, 2.0im, 3.0, 4.0im, 5.0, 6.0im])
         test_symmetric_evaluation(a7, (0.5, nothing))
         test_symmetric_evaluation(a7, (nothing, 0.4))
         @test a7(0.5, 0.4) ≈ (Projection(desymmetrize(s7)) * a7)(0.5, 0.4)
 
-        # the codomain inherits the symmetries acting trivially on the evaluated variables, whatever
-        # their amplitude, so an odd symmetry in the remaining variable is kept
+        # symmetries acting trivially on the evaluated variables are kept
         a9 = Sequence(Chebyshev(2) ⊗ oddsym(Fourier(2, 1.0)), ComplexF64[1.0, 2.0im, 3.0, 4.0im, 5.0, 6.0im])
         @test indices(space(test_symmetric_evaluation(a9, (0.3, nothing)))) == [(0, 1), (0, 2)]
 
-        # an element carrying a phase on the evaluated variable is dropped: keeping the product of the
-        # two odd reflections would declare the result even in the remaining variable
+        # an element with a phase on the evaluated variable is dropped
         a10 = Sequence(oddsym(Chebyshev(3)) ⊗ oddsym(Fourier(2, 1.0)), ComplexF64[1.0, 2.0im, 3.0, 4.0im])
         @test indices(space(test_symmetric_evaluation(a10, (0.5, nothing)))) == [(0, 1), (0, 2)]
         @test indices(space(test_symmetric_evaluation(a10, (nothing, 0.4)))) == [(1, 0), (3, 0)]
 
-        # the rotations and the diagonal reflection of D₄ mix the variables and are dropped, the axis
-        # reflection is kept
+        # D₄: only the axis reflection survives
         s11 = d4sym(Fourier(2, 1.0) ⊗ Fourier(2, 1.0))
         a11 = Sequence(s11, ComplexF64[(1 + 0.4im) / (1 + sum(abs, k))^2 for k ∈ indices(s11)])
         @test indices(space(test_symmetric_evaluation(a11, (0.3, nothing)))) == [(0, 0), (0, 1), (0, 2)]
@@ -252,9 +240,7 @@ end
         exact_error(a, X) = InfiniteSequence(a, X; finite_error = 0.0, tail_error = 0.0, total_error = 0.0)
         𝒯, ℱ, 𝒞 = Sequence(Taylor(2), [1.0, 1.0, 1.0]), Sequence(Fourier(1, 1.0), ComplexF64[0.5, 1.0, 0.5]), Sequence(Chebyshev(2), [1.0, 1.0, 1.0])
         encloses(v) = y -> in_interval(v, y)
-        # Taylor: disk of radius ν. Fourier: strip |ω Im(x)| ≤ log(ν). Chebyshev: Bernstein ellipse of
-        # parameter ν, whose semi-minor axis is 0.75 for ν = 2. The weight ν = 1 gives the unit disk,
-        # the real axis and the segment [-1, 1].
+        # Taylor: |x| ≤ ν. Fourier: |ω Im(x)| ≤ log(ν). Chebyshev: Bernstein ellipse ν
         for (a, x, check, outside) ∈ (
                 (exact_error(𝒯, ν₂), 1.5, encloses(1.0 + 1.5 + 1.5^2), (3.0,)),
                 (InfiniteSequence(𝒯, ν₁), 1.0, encloses(3.0), (1.5,)),
@@ -269,20 +255,17 @@ end
             end
         end
 
-        # `nothing` passes whatever the Banach space
         @test space(evaluate(InfiniteSequence(𝒯, ν₁), nothing)) == Taylor(2)
 
-        # each factor of a tensor space is checked
         t = exact_error(Sequence(Taylor(1) ⊗ Taylor(1), [1.0, 1.0, 1.0, 1.0]), Ell1((GeometricWeight(2.0), GeometricWeight(2.0))))
         @test space(evaluate(t, (0.5, nothing))) == Taylor(0) ⊗ Taylor(1)
         @test_throws DomainError evaluate(t, (3.0, 0.5))
 
-        # the derivative of a ball is a ball of ℓ¹ (one identity weight), evaluated on the closed unit polydisk
+        # the derivative is in unweighted ℓ¹: closed unit polydisk
         Dt = differentiate(InfiniteSequence(interval(sequence(t)), Ell1((GeometricWeight(interval(2.0)), GeometricWeight(interval(2.0))))), (1, 0))
         @test in_interval(1.5, evaluate(Dt, (interval(0.5), interval(0.5))))
         @test_throws DomainError evaluate(Dt, (interval(1.5), interval(0.5)))
 
-        # an algebraic weight defines no evaluation domain
         g = InfiniteSequence(𝒯, Ell1(AlgebraicWeight(2.0)))
         @test_throws DomainError evaluate(g, 0.5)
         @test space(evaluate(g, nothing)) == Taylor(2)

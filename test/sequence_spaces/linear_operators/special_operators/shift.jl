@@ -20,13 +20,12 @@
         @test shift(a, 0.0) == a
         @test_throws ArgumentError shift!(fill(complex(Inf), Fourier(2, 1.0)), a, 0.25)
 
-        # the frequency plays no role
         s = Fourier(3, 2.0)
         b = Sequence(s, ComplexF64[0.1-0.1im, 0.2, 0.3+0.2im, 0.5, 0.3-0.2im, 0.2, 0.1+0.1im])
         @test shift(b, 1.0) ≈ b
         @test shift(b, 1/3) ≈ Sequence(s, [cispi(2k/3) * b[k] for k ∈ indices(s)])
 
-        # Integer and Rational values give exact roots of unity
+        # exact roots of unity
         @test shift(b, 1//4) == project(Shift(1//4), s, s, ComplexF64)(b) == Sequence(s, [(1.0im)^k * b[k] for k ∈ indices(s)])
         @test shift(b, 1) == (Shift(1//4)^4)(b) == shift(b, 0) == b
         @test shift(b, 1//3) ≈ shift(b, 1/3)
@@ -45,7 +44,6 @@
     end
 
     @testset "TensorSpace: one value per factor" begin
-        # the Taylor factor only admits τ = 0
         s = Taylor(0) ⊗ Fourier(1, 1.0)
         a = Sequence(s, ComplexF64[1.0, 2.0, 3.0])
         @test shift(a, (0.0, 0.25)) ≈ project(Shift((0.0, 0.25)), s, s, ComplexF64)(a) ≈ Sequence(s, ComplexF64[-1.0im, 2.0, 3.0im])
@@ -67,12 +65,11 @@
         a = Sequence(sE, [1.0, 0.5, 0.2, 0.1, 0.05])
         𝒮 = Shift(1//3)
 
-        # only an Integer or Rational number of periods keeps the symmetry group exact
+        # a float shift has no exact symmetry group
         @test_throws DomainError Shift(1/3) * a
         @test_throws DomainError domain(Shift(1/3), sE)
 
-        # the shift conjugates the reflection k ↦ -k by the phase e^{4iπk/3}: a_{-k} = a_k turns into
-        # c_{-k} = e^{-4iπk/3} c_k since c_k = e^{2iπk/3} a_k
+        # c_k = e^{2iπk/3} a_k, so c_{-k} = e^{-4iπk/3} c_k
         s3 = SymmetricSpace(F, Group(GroupElement(LatticeAut([-1;;]), Cocycle(0//1, Rational{Int}[4//3]))))
         @test codomain(𝒮, sE) == s3
         @test domain(𝒮, s3) == sE
@@ -83,17 +80,16 @@
         @test space(c) == s3
         test_shift(a, 1//3, c; cmp = ≈)
 
-        # the shift is the group element with the identity lattice automorphism and the phase 2/3
+        # the shift is the group element (I, phase 2/3)
         g = GroupElement(LatticeAut([1;;]), Cocycle(0//1, Rational{Int}[2//3]))
         act = [cispi(RadiiPolynomial._angle(g.cocycle, k)) * RadiiPolynomial.getcoefficient(a, (F, g.lattice_aut(k))) for k ∈ indices(F)]
         @test coefficients(project(c, F)) ≈ act
         @test project(c, F) ≈ shift(project(a, F), 1//3)
 
-        # a quarter period is exact and a full period is the identity
         @test project(Shift(1//4) * a, F) == Sequence(F, [(1.0im)^k * RadiiPolynomial.getcoefficient(a, (F, k)) for k ∈ indices(F)])
         @test Shift(1) * a == (Shift(1//3)^3)(a) == a
 
-        # tensor: the phase moves by 2(I - βᵀ)r for every element of the group
+        # the phase moves by 2(I - βᵀ)r
         s2 = Fourier(2, 1.0) ⊗ Fourier(2, 1.0)
         sd = d4sym(s2)
         b = Sequence(sd, [1.0 / (1 + sum(abs, k))^2 for k ∈ indices(sd)])
@@ -107,7 +103,6 @@
         @test project(cb, s2) ≈ shift(project(b, s2), r)
         @test project(Shift(r), sd, space(cb), ComplexF64)(b) ≈ cb
 
-        # mixed tensor: a Taylor or Chebyshev axis admits only the zero shift and keeps its symmetry
         for sC ∈ (evensym(Chebyshev(2)), oddsym(Taylor(3)))
             m = evensym(F) ⊗ sC
             rm = (1//3, 0)
@@ -123,12 +118,11 @@
         @test codomain(Shift(0), evensym(Chebyshev(2))) == evensym(Chebyshev(2))
         @test_throws DomainError codomain(Shift(1), evensym(Chebyshev(2)))
 
-        # an exact or a thin rational interval number of periods is as good as a rational one
         @test codomain(Shift(exact(1//3)), sE) == codomain(Shift(interval(1//3)), sE) == s3
         @test codomain(Shift(exact(1)), sE) == codomain(Shift(interval(1//1)), sE) == sE
         @test codomain(Shift((exact(1//4), exact(1//4))), sd) == space(cb)
         @test all(in_interval.(coefficients(shift(project(a, F), 1//3)), coefficients(project(Shift(interval(1//3)) * interval(a), F))))
-        # a set of shifts has no single group, and floating point endpoints are not exact thirds
+        # neither a single shift nor an exact third
         @test_throws DomainError codomain(Shift(interval(1//3, 1//2)), sE)
         @test_throws DomainError codomain(Shift(interval(1.0) / 3), sE)
     end
@@ -139,7 +133,7 @@
         b = shift(a, 1//3)
         @test sequence(b) == shift(sequence(a), 1//3)
         @test (finite_error(b), tail_error(b), total_error(b)) == (0.1, 0.2, 0.3)
-        @test banachspace(b) == X # the shift is an isometry
+        @test banachspace(b) == X
         @test norm(sequence(b), X) ≈ norm(sequence(a), X)
         @test sequence(Shift(1//3) * a) == sequence(b)
         m = InfiniteSequence(Sequence(Fourier(1, 1.0) ⊗ Chebyshev(1), ComplexF64[1, 2, 3, 4, 5, 6]), Ell1((GeometricWeight(2.0), GeometricWeight(1.5))); finite_error = 0.1, tail_error = 0.2, total_error = 0.3)

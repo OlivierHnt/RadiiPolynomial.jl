@@ -1,7 +1,7 @@
 @testset "Scale" begin
     test_scale(a, γ, expected) = test_action(Scale(γ), a, expected; inplace! = (c, a) -> scale!(c, a, γ))
 
-    # scaling commutes with reading the sequence on the full lattice
+    # scale commutes with desymmetrization
     scale_commutes(a, γ; cmp = ==) =
         cmp(project(scale(a, γ), desymmetrize(codomain(Scale(γ), space(a)))), scale(project(a, desymmetrize(space(a))), γ))
 
@@ -45,7 +45,6 @@
         @test_throws DomainError codomain(Scale(0.5), Fourier(2, 1.0))
         @test_throws DomainError scale(a, 0.5)
 
-        # a negative γ reverses time
         b = Sequence(Fourier(1, 1.0), [10.0, 20.0, 30.0])
         @test scale(b, -1) == Sequence(Fourier(1, 1.0), [30.0, 20.0, 10.0])
         @test scale(b, -2) == Sequence(Fourier(2, 1.0), [30.0, 0.0, 20.0, 0.0, 10.0])
@@ -60,7 +59,6 @@
 
     @testset "TensorSpace: one value per factor" begin
         𝒯ℱ = Taylor(1) ⊗ Fourier(1, 1.0)
-        # a Fourier factor is resized along its own dimension, in leading and trailing position
         for (s, γ, expected) ∈ (
                 (Taylor(1) ⊗ Chebyshev(1), (2.0, 1), Sequence(Taylor(1) ⊗ Chebyshev(1), [1.0, 4.0, 3.0, 8.0])),
                 (𝒯ℱ, (1, 2), Sequence(Taylor(1) ⊗ Fourier(2, 1.0), [1.0, 2.0, 0.0, 0.0, 3.0, 4.0, 0.0, 0.0, 5.0, 6.0])),
@@ -89,7 +87,7 @@
         swap = Group(GroupElement(LatticeAut([0 1; 1 0]), Cocycle(0//1, Rational{Int}[0, 0])))
         decaying(s) = Sequence(s, [1.0 / (1 + sum(abs, k))^2 for k ∈ indices(s)])
 
-        # a reflection k ↦ -k keeps the space and flips the phase, a dilation divides the phase by γ
+        # k ↦ -k flips the phase, a dilation divides it by γ
         @test codomain(Scale(-1), sE) == sE
         @test codomain(Scale(-1), sO) == sO
         @test codomain(Scale(2), sE) == evensym(Fourier(4, 1.0))
@@ -105,7 +103,6 @@
         @test_throws DomainError codomain(Scale(1//2), sE)
         @test_throws DomainError codomain(Scale(0.5), sE)
 
-        # mixed tensors: a Chebyshev axis only admits γ = 1, a Taylor axis keeps its cocycle
         m = evensym(Chebyshev(2)) ⊗ sE
         @test codomain(Scale((1, -1)), m) == m
         @test codomain(Scale((1, 2)), m) == evensym(Chebyshev(2)) ⊗ evensym(Fourier(4, 1.0))
@@ -117,7 +114,7 @@
         @test scale_commutes(decaying(mt), (0.5, -1); cmp = ≈)
         @test domain(Scale((0.5, 2)), codomain(Scale((0.5, 2)), mt)) == mt
 
-        # D₄: the quarter turn exchanges the axes, so both must carry the same scale up to a sign
+        # D₄: both axes need the same scale up to a sign
         t = d4sym(F ⊗ F)
         t₂ = d4sym(Fourier(4, 1.0) ⊗ Fourier(4, 1.0))
         e = Sequence(t, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
@@ -125,7 +122,7 @@
             @test codomain(Scale(γ), t) == codom
             @test scale_commutes(e, γ)
         end
-        # unequal scales break the quarter turn and only the axis reflections survive
+        # unequal scales: only the axis reflections survive
         t21 = codomain(Scale((2, 1)), t)
         @test desymmetrize(t21) == Fourier(4, 1.0) ⊗ F
         @test length(elements(symmetry(t21))) == 4
@@ -133,19 +130,18 @@
         @test scale_commutes(e, (2, 1))
         @test domain(Scale((2, 1)), t21) == SymmetricSpace(desymmetrize(t), symmetry(t21))
 
-        # the dilation does not see the frequencies, so axes of different frequencies may be exchanged
+        # the dilation ignores the frequencies
         tω = SymmetricSpace(F ⊗ Fourier(2, 2.0), swap)
         @test codomain(Scale((2, 2)), tω) == SymmetricSpace(Fourier(4, 1.0) ⊗ Fourier(4, 2.0), swap)
         @test scale_commutes(decaying(tω), (2, 2))
         @test symmetry(codomain(Scale((2, 1)), tω)) == RadiiPolynomial._trivial_symmetry(Val(2))
 
-        # Taylor axes exchanged by the group must carry the same scale
         tt = SymmetricSpace(Taylor(2) ⊗ Taylor(2), swap)
         @test codomain(Scale((0.5, 0.5)), tt) == tt
         @test symmetry(codomain(Scale((0.5, 2.0)), tt)) == RadiiPolynomial._trivial_symmetry(Val(2))
         @test scale_commutes(Sequence(tt, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]), (0.5, 0.5))
 
-        # materializing `Scale` on a symmetric space averages over the orbits, in floating point
+        # the orbit average is in floating point
         s = evensym(Fourier(2, exact(1.0)))
         @test eltype(Projection(s) * Scale(-1)) == Float64
         @test Projection(s) * Scale(-1) == project(Scale(-1), s, s, Float64)
@@ -157,7 +153,7 @@
         isometry(a, b) = norm(sequence(b), banachspace(b)) ≈ norm(sequence(a), banachspace(a))
         errors(a) = (finite_error(a), tail_error(a), total_error(a))
 
-        # Fourier: the dilation k ↦ γk pulls the rate back to ν^{1/|γ|}
+        # Fourier: the rate becomes ν^{1/|γ|}
         X = geo(4.0)
         a = InfiniteSequence(Sequence(Fourier(2, 1.0), ComplexF64[1, 2, 3, 2, 1]), X; finite_error = 0.1, tail_error = 0.2, total_error = 0.3)
         b = scale(a, 2)
@@ -171,7 +167,7 @@
         @test banachspace(scale(InfiniteSequence(sequence(a), Ell1(); finite_error = 0.1, tail_error = 0.2, total_error = 0.3), 2)) == Ell1()
         @test_throws DomainError scale(InfiniteSequence(sequence(a), Ell1(AlgebraicWeight(1.0)); finite_error = 0.1, tail_error = 0.2, total_error = 0.3), 2)
 
-        # Taylor: γᵏ multiplies the weight, so the rate becomes ν/|γ| and must stay at least one
+        # Taylor: the rate becomes ν/|γ| ≥ 1
         t = InfiniteSequence(Sequence(Taylor(2), [1.0, 2.0, 3.0]), X; finite_error = 0.1, tail_error = 0.2, total_error = 0.3)
         tb = scale(t, 0.5)
         @test sequence(tb) == scale(sequence(t), 0.5)
@@ -180,7 +176,7 @@
         @test rate(weight(banachspace(scale(t, 4.0)))) == 1.0
         @test_throws DomainError scale(t, 5.0)
         @test banachspace(scale(t, -1)) == X
-        # the identity weight is the rate 1: the scale changes the Banach space, and |γ| > 1 leaves no weight
+        # identity weight = rate 1
         t₁ = InfiniteSequence(sequence(t), Ell1(); finite_error = 0.1, tail_error = 0.2, total_error = 0.3)
         @test banachspace(scale(t₁, 0.5)) == geo(2.0)
         @test isometry(t₁, scale(t₁, 0.5))
@@ -188,14 +184,12 @@
         @test_throws DomainError scale(t₁, 2.0)
         @test_throws DomainError Scale(2.0) * t₁
 
-        # tensor: one weight per axis
         m = InfiniteSequence(Sequence(Fourier(1, 1.0) ⊗ Taylor(1) ⊗ Chebyshev(1), ComplexF64.(1:12)), geo(4.0, 2.0, 3.0); finite_error = 0.1, tail_error = 0.2, total_error = 0.3)
         mb = scale(m, (2, 0.5, 1))
         @test sequence(mb) == scale(sequence(m), (2, 0.5, 1))
         @test rates(mb) == (2.0, 4.0, 3.0)
         @test isometry(m, mb)
         @test total_error(mb) == 0.3
-        # the identity weight is the only single weight of a tensor space
         ms = InfiniteSequence(Sequence(Fourier(1, 1.0) ⊗ Fourier(1, 1.0), ComplexF64.(1:9)), Ell1(); finite_error = 0.1, tail_error = 0.2, total_error = 0.3)
         @test banachspace(scale(ms, (2, -1))) == Ell1()
         mt = InfiniteSequence(Sequence(Fourier(1, 1.0) ⊗ Taylor(1), ComplexF64.(1:6)), Ell1(); finite_error = 0.1, tail_error = 0.2, total_error = 0.3)
@@ -203,12 +197,10 @@
         @test isometry(mt, scale(mt, (2, 0.5)))
         @test_throws DomainError scale(mt, (2, 2.0))
 
-        # interval rates stay rigorous
         ai = InfiniteSequence(interval(sequence(a)), geo(interval(4.0)); finite_error = interval(0.1), tail_error = interval(0.2), total_error = interval(0.3))
         @test in_interval(2.0, rate(weight(banachspace(scale(ai, 2)))))
         @test rate(weight(banachspace(scale(ai, -1)))) === interval(4.0)
 
-        # on a symmetric space the weight is pulled back through the underlying space
         Xs = Ell1((GeometricWeight(1.1), IdentityWeight()))
         s = Chebyshev(2) ⊗ evensym(Fourier(3, 1.0))
         c = scale(InfiniteSequence(Sequence(s, collect(1.0:dimension(s))), Xs; total_error = 0.1), (1, -1))

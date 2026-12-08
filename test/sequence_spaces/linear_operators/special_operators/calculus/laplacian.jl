@@ -5,13 +5,12 @@
         s = Fourier(2, 1.0)
         @test domain(Δ, s) == codomain(Δ, s) == s
 
-        # (Δa)ₖ = -ω²k² aₖ, materialized with real coefficients
+        # (Δa)ₖ = -ω²k² aₖ
         a = Sequence(s, [1.0, 2.0, 3.0, 2.0, 1.0])
         expected = Sequence(s, [-4.0, -2.0, 0.0, -2.0, -4.0])
         test_action(Δ, a, expected; inplace! = laplacian!)
         @test_throws ArgumentError laplacian!(fill(Inf, Fourier(1, 1.0)), a)
 
-        # the action promotes the coefficient type to complex
         @test eltype(laplacian(a)) == ComplexF64
         @test laplacian(complex.(a)) == expected
         @test eltype(laplacian(complex.(a))) == ComplexF64
@@ -20,7 +19,7 @@
     end
 
     @testset "Taylor and Chebyshev" begin
-        # on Taylor Δ is the second derivative, which has no domain on Chebyshev
+        # on Taylor, Δ is the second derivative
         a = Sequence(Taylor(3), [1.0, 2.0, 3.0, 4.0])
         expected = Sequence(Taylor(1), [6.0, 24.0])
         @test laplacian(a) == expected
@@ -30,19 +29,18 @@
     end
 
     @testset "Tensor space" begin
-        # Δ is the sum of the second derivatives in each direction
         s = Fourier(1, 1.0) ⊗ Fourier(1, 1.0)
         b = Sequence(s, collect(1.0:9.0))
         expected = Sequence(s, ComplexF64[-2.0, -2.0, -6.0, -4.0, 0.0, -6.0, -14.0, -8.0, -18.0])
         @test laplacian(b) == differentiate(b, (2, 0)) + differentiate(b, (0, 2))
         test_action(Δ, b, expected; inplace! = laplacian!)
 
-        # a Taylor factor of order 1 is annihilated by its second derivative
+        # ∂² vanishes on Taylor(1)
         s₂ = Taylor(1) ⊗ Fourier(2, 1.0)
         c = Sequence(s₂, collect(1.0:dimension(s₂)))
         @test laplacian(c) == differentiate(c, (0, 2))
 
-        # Δ is diagonal with entries -(ω₁²k₁² + ω₂²k₂²)
+        # diagonal entries -(ω₁²k₁² + ω₂²k₂²)
         s₃ = Fourier(2, 1.0) ⊗ Fourier(2, 2.0)
         dom, codom = domain(Δ, s₃), codomain(Δ, s₃)
         @test RadiiPolynomial.getcoefficient(Δ, (codom, (1, 1)), (dom, (1, 1)), Float64) == -(1.0^2*1^2 + 2.0^2*1^2)
@@ -75,7 +73,7 @@
     end
 
     @testset "Symmetric tensor space" begin
-        # Δ keeps the symmetries whose lattice automorphism preserves the symbol -(ω₁²k₁² + ω₂²k₂²)
+        # symmetries preserving -(ω₁²k₁² + ω₂²k₂²) are kept
         t = d4sym(Fourier(2, 2.0) ⊗ Fourier(2, 2.0))
         @test domain(Δ, t) === codomain(Δ, t) === t
         @test domain(Δ, interval(t)) === interval(t)
@@ -83,13 +81,12 @@
         a = Sequence(t, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
         @test Projection(desymmetrize(t)) * laplacian(a) == laplacian(Projection(desymmetrize(t)) * a)
 
-        # the materialized operator is diagonal on the representatives
         M = project(Δ, t, t, Float64)
         for (i, k) ∈ enumerate(indices(t)), (j, l) ∈ enumerate(indices(t))
             @test coefficients(M)[i,j] == (k == l ? -4.0 * (k[1]^2 + k[2]^2) : 0.0)
         end
 
-        # a swap of two factors with different frequencies breaks the symbol and is dropped
+        # a swap with different frequencies is dropped
         swap = GroupElement(LatticeAut([0 1 ; 1 0]), Cocycle(0//1, Rational{Int}[0//1, 0//1]))
         sw = SymmetricSpace(Fourier(2, 1.0) ⊗ Fourier(2, 1.0), Group(swap))
         @test domain(Δ, sw) === sw
@@ -99,7 +96,7 @@
         b = Sequence(swω, [1.0 / (1 + sum(abs, k))^2 for k ∈ indices(swω)])
         @test project(laplacian(b), desymmetrize(swω)) == laplacian(project(b, desymmetrize(swω)))
 
-        # a reflection in the same group preserves the symbol and is kept
+        # a reflection is kept
         reflection = GroupElement(LatticeAut([-1 0 ; 0 1]), Cocycle(0//1, Rational{Int}[0//1, 0//1]))
         smω = SymmetricSpace(Fourier(2, 1.0) ⊗ Fourier(2, 2.0), Group(swap, reflection))
         @test length(elements(symmetry(codomain(Δ, smω)))) == 4

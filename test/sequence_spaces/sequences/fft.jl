@@ -1,4 +1,3 @@
-# `b` recovers `a`: up to roundoff for floats, as an enclosure for intervals
 function _fft_test_recovers(a, b; atol = 1e-9)
     x, y = coefficients(a), coefficients(b)
     if eltype(x) <: Union{Interval,Complex{<:Interval}}
@@ -8,7 +7,7 @@ function _fft_test_recovers(a, b; atol = 1e-9)
     end
 end
 
-# sampling `a` along the factors `s_par` gives an array of Sequences on `inner`, which interpolates back to `a`
+# sampling `a` along `s_par` gives Sequences on `inner`
 function _fft_test_family(a, s_par, inner, m = grid_size(s_par))
     x_grid = to_grid(a, m)
     @test x_grid isa Array{<:Sequence,length(m)}
@@ -20,7 +19,6 @@ function _fft_test_family(a, s_par, inner, m = grid_size(s_par))
     return x_grid
 end
 
-# the elements of a grid along a Chebyshev factor are the partial evaluations at the Chebyshev-Lobatto nodes
 function _fft_test_nodes(x_grid, a)
     for k ∈ eachindex(x_grid)
         x_k = cospi((k-1)/(length(x_grid)-1))
@@ -31,17 +29,16 @@ end
 @testset "FFT" begin
     @testset "fft_size and grid_size" begin
         F = Fourier(2, 1.0)
-        # (space, fft_size, grid_size): a Chebyshev transform has length 2order, its mirror folding onto order+1 nodes
+        # Chebyshev: fft_size 2order, grid_size order+1
         for (s, n, m) ∈ (
                 (Taylor(0), (1,), (1,)), (Taylor(1), (2,), (2,)), (Taylor(4), (5,), (5,)), (Taylor(5), (6,), (6,)),
                 (Fourier(0, 1.0), (1,), (1,)), (Fourier(1, 1.0), (3,), (3,)), (Fourier(3, 1.0), (7,), (7,)), (Fourier(2, 3.5), (5,), (5,)),
                 (Chebyshev(0), (1,), (1,)), (Chebyshev(1), (2,), (2,)), (Chebyshev(4), (8,), (5,)), (Chebyshev(5), (10,), (6,)),
                 (Taylor(2) ⊗ Fourier(1, 1.0), (3, 3), (3, 3)), (Taylor(1) ⊗ Taylor(1) ⊗ Chebyshev(3), (2, 2, 6), (2, 2, 4)),
                 (Taylor(0) ⊗ Chebyshev(0), (1, 1), (1, 1)), (Chebyshev(2) ⊗ Fourier(1, 1.0), (4, 3), (3, 3)),
-                # a symmetric space defers to the desymmetrized space
                 (evensym(Taylor(3)), (4,), (4,)), (oddsym(Fourier(3, 1.0)), (7,), (7,)), (evensym(Chebyshev(3)), (6,), (4,)),
                 (d4sym(F ⊗ F), (5, 5), (5, 5)), (evensym(F)^2, (5,), (5,)),
-                # the components of a cartesian space share the nodes of the finest one
+                # cartesian: the finest component sets the size
                 (Chebyshev(2)^3, (4,), (3,)), (Chebyshev(2) × Chebyshev(4), (8,), (5,)), ((Taylor(1)^2 × Taylor(3))^2, (4,), (4,)),
                 ((Chebyshev(2) ⊗ Fourier(1, 1.0)) × (Chebyshev(4) ⊗ F), (8, 5), (5, 5)),
             )
@@ -55,7 +52,7 @@ end
             (Taylor(1), [1.0, 2.0], 2, ComplexF64[3, -1]),
             # e^{-iθ} + 2 + 3e^{iθ} at θ = 0, π/2, π, 3π/2
             (Fourier(1, 1.0), [1.0, 2.0, 3.0], 4, ComplexF64[6, 2+2im, -2, 2-2im]),
-            # 1 + 2(2T₁(x)) at x = 1, -1, the modes k ≥ 1 carrying an implicit factor 2
+            # 1 + 2·2T₁(x) at x = 1, -1
             (Chebyshev(1), [1.0, 2.0], 2, ComplexF64[5, -3]),
         )
         a = Sequence(s, c)
@@ -102,11 +99,9 @@ end
         @test to_grid(Sequence(Taylor(1), [1.0, 2.0]), 4) == ComplexF64[3, 1+2im, -1, 1-2im]
         @test to_coef(to_grid(Sequence(Fourier(0, 1.0), [7.0]), 2), Fourier(0, 1.0)) == Sequence(Fourier(0, 1.0), [7.0])
 
-        # a grid too coarse to hold the transform is rejected
         @test_throws DimensionMismatch to_grid(Sequence(Chebyshev(2), [1.0, 2.0, 3.0]), (2,))
         @test_throws DimensionMismatch to_grid!(fill(complex(Inf, Inf), 2), Sequence(Taylor(2), [1.0, 2.0, 3.0]))
 
-        # a coarse grid determines the lowest modes only, the others vanishing
         s = Fourier(2, 1.0)
         c = fill(complex(Inf, Inf), s)
         to_coef!(c, ComplexF64[7.0])
@@ -141,16 +136,15 @@ end
         @test to_coef(z -> z, Taylor(1)) == Sequence(Taylor(1), ComplexF64[0, 1])
         @test to_coef((x, y) -> x*y, Taylor(1) ⊗ Taylor(1)) == Sequence(Taylor(1) ⊗ Taylor(1), ComplexF64[0, 0, 0, 1])
         @test to_coef(_ -> 7.0, Fourier(0, 1.0)) == Sequence(Fourier(0, 1.0), ComplexF64[7])
-        # 2cos(ωx) = e^{-iωx} + e^{iωx}, the nodes following the frequency
+        # 2cos(ωx) = e^{-iωx} + e^{iωx}
         @test coefficients(to_coef(x -> 2*cos(x), Fourier(1, 1.0))) ≈ [1.0, 0.0, 1.0] atol=1e-9
         @test coefficients(to_coef(x -> 2*cos(2x), Fourier(1, 2.0))) ≈ [1.0, 0.0, 1.0] atol=1e-9
-        # f(x) = c₀ + 2Σ cₖTₖ(x): T₁ and T₂ have coefficient 0.5
+        # f = c₀ + 2Σ cₖTₖ: T₁, T₂ have coefficient 0.5
         @test coefficients(to_coef(x -> x, Chebyshev(1))) ≈ [0.0, 0.5] atol=1e-9
         @test coefficients(to_coef(x -> 2x^2 - 1, Chebyshev(2))) ≈ [0.0, 0.0, 0.5] atol=1e-9
-        # nodes are ordered from x = 1 down to x = -1
+        # nodes ordered from 1 down to -1
         @test coefficients(to_coef([1.0, 0.0, -1.0], Chebyshev(2))) ≈ [0.0, 0.5, 0.0] atol=1e-12
 
-        # the interpolant goes through the nodes
         f(x) = 1/(2-x)
         g(x) = 1/(2-cos(x))
         for n ∈ 1:12
@@ -182,7 +176,7 @@ end
     @testset "arbitrary transform length" begin
         naive_dft(x) = [sum(x[j+1] * cispi(-2*(j*k)/length(x)) for j ∈ 0:length(x)-1) for k ∈ 0:length(x)-1]
 
-        # radix-2 (16), decimation (12 = 2·6, 105 = 3·5·7), a direct sum (13) and Bluestein's algorithm (67)
+        # 16: radix-2, 12, 105: decimation, 13: direct sum, 67: Bluestein
         @testset "forward transform of length $n" for n ∈ (1, 2, 3, 5, 12, 13, 16, 67, 105)
             x = [ComplexF64(cospi(2k/n), sinpi(3k/(n+1))) for k ∈ 0:n-1]
             @test RadiiPolynomial._fft!(copy(x)) ≈ naive_dft(x) rtol=1e-12
@@ -223,7 +217,6 @@ end
         @testset "sampling $s along $s_par" for (s, s_par, inner) ∈ (
                 (F ⊗ Taylor(1), F, Taylor(1)),
                 (𝒞₁ ⊗ 𝒞₂ ⊗ Taylor(1), 𝒞₁ ⊗ 𝒞₂, Taylor(1)),
-                # the components of a cartesian space are sampled together
                 ((𝒞₂ ⊗ F) × (𝒞₂ ⊗ Taylor(1)), 𝒞₂, F × Taylor(1)),
             )
             _fft_test_family(seq(s), s_par, inner)
@@ -240,14 +233,12 @@ end
         @testset "Chebyshev-Lobatto nodes" begin
             a = seq(𝒞₂ ⊗ F)
             _fft_test_nodes(to_grid(a, (3,)), a)
-            # a finer grid samples the same family
             fine = _fft_test_family(a, 𝒞₂, F, (9,))
             _fft_test_nodes(fine, a)
             _fft_test_recovers(a, project(to_coef(fine, Chebyshev(8)), space(a)))
             b = seq((𝒞₂ ⊗ F) × (𝒞₂ ⊗ Taylor(1)))
             _fft_test_nodes(to_grid(b, (3,)), b)
 
-            # each component is sampled as it would be on its own
             c = seq(𝒞₂^3)
             @test all(i -> [coefficients(x)[i] for x ∈ to_grid(c)] == to_grid(component(c, i)), 1:3)
         end
@@ -258,7 +249,7 @@ end
             for m ∈ (3, 6, 8)
                 _fft_test_family(seq(F ⊗ Taylor(1)), F, Taylor(1), (m,))
             end
-            # the finest component sets the size, the others being oversampled and interpolated onto its space
+            # the finest component sets the size
             a = seq(𝒞₂ × Chebyshev(4))
             x_grid = to_grid(a)
             @test size(x_grid) == (5,)
@@ -280,7 +271,6 @@ end
         end
 
         @testset "abstractly typed grid containers" begin
-            # the element type of a `Vector{Sequence}` says nothing of the coefficient type
             a = seq(𝒞₂ ⊗ F)
             ref = to_grid(a, (3,))
             b = to_coef(copyto!(Vector{Sequence}(undef, 3), ref), 𝒞₂)
@@ -296,16 +286,14 @@ end
         end
 
         @testset "error paths" begin
-            # the grid has at most one axis per factor
+            # at most one axis per factor
             @test_throws ArgumentError to_grid(Sequence(F, ones(3)), (4, 4))
-            # grid elements on mismatched spaces
             @test_throws ArgumentError to_coef([Sequence(Taylor(1), [1.0, 2.0]), Sequence(Taylor(2), [1.0, 2.0, 3.0])], 𝒞₁)
-            # the symmetry group must not mix the grid and inner directions
+            # the symmetry must not mix grid and inner directions
             d4 = d4sym(F ⊗ F)
             @test_throws ArgumentError to_grid(Sequence(d4, ones(dimension(d4))), (4,))
-            # a grid too coarse for the family
             @test_throws DimensionMismatch to_grid(Sequence(F ⊗ Taylor(1), ones(6)), (2,))
-            # the components of a cartesian space must be sampled on the same nodes
+            # components need the same nodes
             @test_throws ArgumentError to_grid(Sequence(F × Fourier(1, 2.0), ones(6)), (3,))
         end
     end

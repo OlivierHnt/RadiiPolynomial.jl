@@ -1,7 +1,6 @@
 @testset "Decay" begin
 
     @testset "the noise is read on the coefficients" begin
-        # the rate is fitted on the indices before the noise, whatever its level
         noise(k) = (-1)^k * (1 + k % 3) # deterministic, of order 1
         for level ∈ (1e-16, 1e-10)
             a = Sequence(Chebyshev(80), [1.8^-k + level * noise(k) for k ∈ 0:80])
@@ -17,20 +16,17 @@
         a = Sequence(Taylor(8) ⊗ Chebyshev(60), vec([50.0^-n * 1.8^-k + 1e-16 * noise(n, k) for n ∈ 0:8, k ∈ 0:60]))
         @test all(isapprox.(rate.(geometricweight(a)), (50, 1.8); rtol = 0.02))
 
-        # constant in the first direction: its coefficients past the first are at the level of the noise, a decay
-        # at least as fast as the largest coefficient over the noise
+        # constant in n: past n = 0 only noise, read as a fast decay
         b = Sequence(Taylor(8) ⊗ Chebyshev(60), vec([(n == 0) * 1.8^-k + 1e-16 * noise(n, k) for n ∈ 0:8, k ∈ 0:60]))
         ν_T, ν_C = rate.(geometricweight(b))
         @test ν_T > 1e6
         @test ν_C ≈ 1.8 rtol=0.02
 
-        # a direction of order 0 has no decay
         c = Sequence(Taylor(0) ⊗ Chebyshev(10), [2.0^-k for k ∈ 0:10])
         @test all(rate.(geometricweight(c)) .≈ (1, 2))
     end
 
     @testset "coefficients with no decay to read" begin
-        # a coefficient equal to zero says nothing
         @test rate(geometricweight(Sequence(Taylor(5), zeros(6)))) == 1
         @test rate(geometricweight(Sequence(Taylor(0), [1.0]))) == 1
         @test rate(geometricweight(Sequence(Taylor(5), [1.0, 0, 0, 0, 0, 0]))) == 1
@@ -50,7 +46,7 @@
         objective(μ) = (1.05 / μ[2])^96 / (1.6 - μ[2]) + μ[1]^-8 # unbounded at the rate 1.6
         test(μ) = μ[2] < 1.6
         μ_min = RadiiPolynomial._best_rate(objective, test, ν, (300.0, 1.58))
-        for ν̂ ∈ ((300.0, 2.0), (2.0, 1.06)) # a proposal past the rates passing the test, and one far below
+        for ν̂ ∈ ((300.0, 2.0), (2.0, 1.06)) # past the passing rates, and far below
             μ = RadiiPolynomial._best_rate(objective, test, ν, ν̂)
             @test test(μ)
             @test all(μ .> ν)

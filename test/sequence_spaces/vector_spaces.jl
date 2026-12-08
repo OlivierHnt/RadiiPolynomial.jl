@@ -48,7 +48,6 @@
     @testset "SequenceSpace ↔ ScalarSpace (mix)" begin
         𝒫 = ScalarSpace()
         𝑇 = Taylor(2) ⊗ Fourier(1, 1.0)
-        # the intersection keeps the constant mode only, in every factor of a `TensorSpace`
         for (s, s₀) ∈ ((Taylor(3), Taylor(0)), (Fourier(3, 1.0), Fourier(0, 1.0)), (Chebyshev(3), Chebyshev(0)),
                        (𝑇, Taylor(0) ⊗ Fourier(0, 1.0)))
             @test intersect(s, 𝒫) == intersect(𝒫, s) == s₀
@@ -91,7 +90,7 @@
         @test_throws DomainError Fourier(-1, 1.0)
         @test_throws DomainError Fourier(1, -1.0)
         @test_throws DomainError Fourier(1, interval(-1.0, 1.0))
-        @test in_interval(1.5, frequency(Fourier(2, interval(1.0, 2.0)))) # a non-thin nonnegative frequency is accepted
+        @test in_interval(1.5, frequency(Fourier(2, interval(1.0, 2.0))))
         @test frequency(ℱ₂) == 1.0
         @test_throws ArgumentError intersect(ℱ₂, Fourier(2, 2.0))
         @test_throws ArgumentError union(ℱ₂, Fourier(2, 2.0))
@@ -162,7 +161,7 @@
         @test indices(Taylor(2) ⊗ Fourier(1, 1.0)) == ti
         @test issubset(TensorIndices((0:1, 0:1)), TensorIndices((0:2, -1:2)))
         @test intersect(TensorIndices((0:2, -1:2)), TensorIndices((1:3, -2:1))) == TensorIndices((1:2, -1:1))
-        # `union` yields vectors, which `==` on `TensorIndices` compares by identity
+        # `union` yields vectors, which `==` compares by identity
         @test collect(union(TensorIndices((0:1, 0:1)), TensorIndices((1:2, 1:2)))) == collect(TensorIndices(([0, 1, 2], [0, 1, 2])))
     end
 
@@ -259,9 +258,7 @@
     end
 
     @testset "indexing a CartesianSpace by a smaller one" begin
-        # the leading coefficients of every block are selected. The third and fourth cases nest a
-        # power inside a product and a product inside a power, where each slot must resolve to its
-        # own leaf space
+        # cases 3, 4: a power in a product, a product in a power
         for (s, α, pos) ∈ ((Taylor(2)^3, Taylor(1)^3, [1, 2, 4, 5, 7, 8]),
                            (Taylor(1) × Fourier(1, 1.0) × Chebyshev(1), Taylor(0) × Fourier(0, 1.0) × Chebyshev(0), [1, 4, 6]),
                            (Taylor(1)^2 × Chebyshev(1), Taylor(0)^2 × Chebyshev(0), [1, 3, 5]),

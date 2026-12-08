@@ -29,7 +29,6 @@ Base.getindex(a::_OffsetVector, i::Int) = a.v[i-1]
 
         @test_throws DimensionMismatch Sequence(𝒯, [1])
         @test_throws DimensionMismatch Sequence(𝒯, [1, 2, 3])
-        # the coefficients must be indexed from 1
         @test_throws ArgumentError Sequence(𝒯, _OffsetVector([1, 2]))
 
         @test Sequence(3) == Sequence(ScalarSpace(), [3])
@@ -72,12 +71,11 @@ Base.getindex(a::_OffsetVector, i::Int) = a.v[i-1]
         t[TensorIndices((0:1, -1:0))] = [11, 22, 33, 44]
         @test coefficients(t) == [11, 22, 33, 44, 5, 6]
 
-        # a view on a range aliases the parent and is indexed from 1
+        # the view is indexed from 1
         v = view(a, 0:1)
         v[2] = -7
         @test coefficients(a) == [1, -7, 3]
 
-        # indexing by a space copies, a view on a space aliases
         a2 = Sequence(Taylor(3), [1.0, 2.0, 3.0, 4.0])
         p = a2[Taylor(1)]
         @test p == Sequence(Taylor(1), [1.0, 2.0])
@@ -106,20 +104,18 @@ Base.getindex(a::_OffsetVector, i::Int) = a.v[i-1]
         @test fill(3, Taylor(2)) == Sequence(Taylor(2), [3, 3, 3])
         @test coefficients(fill!(zeros(Taylor(2)), 9.0)) == [9.0, 9.0, 9.0]
 
-        # from the type alone, `zero` and `one` live on the space of order 0
         @test zero(Sequence{Taylor,Vector{Float64}}) == Sequence(Taylor(0), [0.0])
         @test one(Sequence{Taylor,Vector{Float64}}) == Sequence(Taylor(0), [1.0])
         @test zero(Sequence{Fourier{Float64},Vector{Float64}}) == Sequence(Fourier(0, 1.0), [0.0])
         @test zero(Sequence{TensorSpace{Tuple{Taylor,Chebyshev}},Vector{Float64}}) ==
             Sequence(Taylor(0) ⊗ Chebyshev(0), [0.0])
 
-        # `one` of a sequence is the constant mode on the same space
         @test one(Sequence(Taylor(2), [5.0, 6.0, 7.0])) == Sequence(Taylor(2), [1.0, 0.0, 0.0])
         c = Sequence(Fourier(2, 1.0), [1.0, 2.0, 3.0, 4.0, 5.0])
         @test one(c) == Sequence(Fourier(2, 1.0), [0.0, 0.0, 1.0, 0.0, 0.0])
         @test one(Sequence(𝒯 ⊗ ℱ, collect(1.0:6.0))) == Sequence(𝒯 ⊗ ℱ, [0.0, 0.0, 1.0, 0.0, 0.0, 0.0])
         @test one(Sequence(3)) == Sequence(1)
-        # the constant keeps the symmetries fixing it: all of them on an even space, none on an odd one
+        # `one` keeps only the symmetries fixing the constant
         @test one(Sequence(evensym(Fourier(2, 1.0)), ones(3))) == Sequence(evensym(Fourier(2, 1.0)), [1.0, 0.0, 0.0])
         o = one(Sequence(oddsym(Fourier(2, 1.0)), ones(2)))
         @test project(o, Fourier(2, 1.0)) == one(c) && length(elements(symmetry(space(o)))) == 1
@@ -142,7 +138,7 @@ Base.getindex(a::_OffsetVector, i::Int) = a.v[i-1]
         im_ = Sequence(𝒯, [1.0, 2.0])
         @test complex(re, im_) == Sequence(𝒯, [1 + 1im, 3 + 2im])
         @test complex(typeof(im_)) == Sequence{Taylor,Vector{ComplexF64}}
-        # the parts are paired on the sum of their spaces, not position by position
+        # paired by index, not by position
         @test complex(re, Sequence(Taylor(2), [1.0, 2.0, 3.0])) == Sequence(Taylor(2), [1 + 1im, 3 + 2im, 3im])
         ce, co = Sequence(evensym(ℱ), [1.0, 2.0]), Sequence(oddsym(ℱ), [3.0])
         @test project(complex(ce, co), ℱ) == complex(project(ce, ℱ), project(co, ℱ))
@@ -152,7 +148,6 @@ Base.getindex(a::_OffsetVector, i::Int) = a.v[i-1]
         𝕊 = 𝒯^2
         b = Sequence(𝕊, [1.0, 2.0, 3.0, 4.0])
 
-        # components alias the parent
         c1 = component(b, 1)
         @test c1 == Sequence(𝒯, [1.0, 2.0])
         c1[0] = 100.0
@@ -175,28 +170,25 @@ Base.getindex(a::_OffsetVector, i::Int) = a.v[i-1]
     end
 
     @testset "conjugacy_symmetry!" begin
-        # on a scalar only the real part survives
         @test conjugacy_symmetry!(Sequence(ScalarSpace(), [1.0 + 2.0im])) == Sequence(ScalarSpace(), [1.0 + 0.0im])
 
-        # on Fourier, a ↦ (a + conj(reverse(a))) / 2
+        # a ↦ (a + conj(reverse(a))) / 2
         f = Fourier(2, 1.0)
         b = Sequence(f, ComplexF64[1+1im, 2+2im, 3+0im, 4-1im, 5+3im])
         @test coefficients(conjugacy_symmetry!(b)) == ComplexF64[3-1im, 3+1.5im, 3+0im, 3-1.5im, 3+1im]
 
-        # the real values 1:25 pair entry k with entry 26-k, hence 13 everywhere
+        # (k + (26-k)) / 2 = 13
         cplx = Sequence(f ⊗ f, ComplexF64.(1:25))
         @test all(==(13.0 + 0.0im), coefficients(conjugacy_symmetry!(cplx)))
 
-        # component-wise on a cartesian space
         @test coefficients(conjugacy_symmetry!(Sequence(f^2, ComplexF64.(1:10)))) == ComplexF64[3, 3, 3, 3, 3, 8, 8, 8, 8, 8]
         @test coefficients(conjugacy_symmetry!(Sequence(CartesianProduct((f,)), ComplexF64.(1:5)))) == ComplexF64[3, 3, 3, 3, 3]
 
-        # Taylor and Chebyshev coefficients of a real-valued function are real
+        # Taylor, Chebyshev: real part only
         @test coefficients(conjugacy_symmetry!(Sequence(Taylor(2), ComplexF64[1+im, 2-im, 3im]))) == ComplexF64[1, 2, 0]
         @test coefficients(conjugacy_symmetry!(Sequence(𝒯 ⊗ Chebyshev(1), ComplexF64[1+im, 2, 3-2im, 4im]))) == ComplexF64[1, 2, 3, 0]
         @test conjugacy_symmetry!(Sequence(Taylor(2), [1.0, 2.0, 3.0])) == Sequence(Taylor(2), [1.0, 2.0, 3.0])
 
-        # mixed tensors are reflected along the Fourier axes only
         m = Sequence(ℱ ⊗ Chebyshev(1), ComplexF64[1+im, 2, 3-im, 4, 5+2im, 6im])
         ms = conjugacy_symmetry!(copy(m))
         @test all(ms[(k, j)] == (m[(k, j)] + conj(m[(-k, j)])) / 2 for k ∈ -1:1, j ∈ 0:1)
@@ -208,18 +200,15 @@ Base.getindex(a::_OffsetVector, i::Int) = a.v[i-1]
         a = Sequence(se, [1.0, 2.0, 3.0])
         @test a[0] == 1.0 && a[2] == 2.0 && a[4] == 3.0
         @test RadiiPolynomial.getcoefficient(a, (se, 0)) == 1.0
-        # read on the full space, the odd indices are zero
         @test [RadiiPolynomial.getcoefficient(a, (Taylor(4), k)) for k ∈ 0:2] == [1.0, 0.0, 2.0]
-        # read through another symmetry, the sequence is projected: the odd part of an even sequence vanishes
+        # odd part of an even sequence
         @test RadiiPolynomial.getcoefficient(a, (oddsym(Taylor(4)), 1)) == 0.0
 
-        # an odd function vanishes at 0, which is not a representative
         fo = Fourier(3, 1.0)
         @test collect(indices(oddsym(fo))) == [1, 2, 3]
         b = Sequence(oddsym(fo), [10.0, 20.0, 30.0])
         @test [RadiiPolynomial.getcoefficient(b, (fo, k)) for k ∈ -1:1] == [-10.0, 0.0, 10.0]
 
-        # the square symmetry identifies (i, j) with (j, i)
         fd = Fourier(2, 1.0) ⊗ Fourier(2, 1.0)
         @test collect(indices(d4sym(fd))) == [(0, 0), (1, 0), (2, 0), (1, 1), (2, 1), (2, 2)]
         c = Sequence(d4sym(fd), collect(1.0:6.0))
@@ -230,7 +219,7 @@ Base.getindex(a::_OffsetVector, i::Int) = a.v[i-1]
         a = Sequence(Taylor(2), interval.([1, 2, 3]))
         @test all(isequal_interval.(coefficients(zero(a)), interval(0)))
 
-        # (1 + 3) / 2 = 2 at both ends, 2 unchanged at the centre
+        # (1 + 3) / 2 = 2 at both ends
         ws = conjugacy_symmetry!(Sequence(ℱ, Complex{Interval{Float64}}.(interval.([1, 2, 3]))))
         @test all(isequal_interval.(real.(coefficients(ws)), interval(2)))
     end

@@ -3,7 +3,7 @@ using RadiiPolynomial
 
 include("helpers.jl")
 
-# `Pkg.test(test_args = ["scale", "shift"])` runs only the files whose path contains one of the arguments
+# `Pkg.test(test_args = ["scale"])` runs only the files whose path contains "scale"
 const TEST_FILES = filter(file -> isempty(ARGS) || any(arg -> occursin(arg, file), ARGS), [
     "sequence_spaces/vector_spaces.jl",
     "sequence_spaces/symmetry.jl",

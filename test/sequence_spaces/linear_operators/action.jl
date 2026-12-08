@@ -16,12 +16,11 @@
             A = LinearOperator(es, es, M₂)
             B = LinearOperator(ℱ, ℱ, [1.0 2.0 3.0 ; 4.0 5.0 6.0 ; 7.0 8.0 9.0])
             a = Sequence(es, [10.0, 20.0])
-            # the operand whose symmetry differs from the operator is projected
             @test B * a == B * project(a, ℱ)
             @test A * project(a, ℱ) == A * a
             @test mul!(zeros(ℱ), A, project(a, ℱ), 1.0, 0.0) ≈ project(A * a, ℱ)
             @test mul!(zeros(es), B, a, 1.0, 0.0) ≈ project(B * project(a, ℱ), es)
-            # the trivial symmetry group is the symmetry of a plain space
+            # trivial group
             t = Sequence(SymmetricSpace(ℱ, symmetry(ℱ)), [10.0, 20.0, 30.0])
             @test B * t ≈ B * Sequence(ℱ, [10.0, 20.0, 30.0])
         end
@@ -29,7 +28,6 @@
 
     @testset "order adaptation" begin
         A = LinearOperator(𝒯₁, 𝒯₁, M₂)
-        # the coefficients of the sequence outside domain(A) are discarded, the missing ones are zero
         @test A * Sequence(𝒯₂, [10.0, 20.0, 999.0]) == Sequence(𝒯₁, [50.0, 110.0])
         @test A * Sequence(𝒯₀, [10.0]) == Sequence(𝒯₁, [10.0, 30.0])
 
@@ -41,7 +39,7 @@
     @testset "mul!(c, A, a, α, β) is c = α(A*a) + βc" begin
         A = LinearOperator(𝒯₁, 𝒯₁, M₂)
         a, a₃ = Sequence(𝒯₁, [10.0, 20.0]), Sequence(𝒯₂, [10.0, 20.0, 99.0])
-        # a coefficient of c outside codomain(A) is only scaled by β, which zeroes it when β = 0
+        # outside codomain(A), c is only scaled by β
         for (c, x, α, β, expected) ∈ (
                 ([Inf, Inf],            a,  2.0, 0.0, [100.0, 220.0]),
                 ([1000.0, 2000.0],      a,  1.0, 1.0, [1050.0, 2110.0]),
@@ -60,7 +58,6 @@
         col = reshape([1.0, 2.0, 3.0, 4.0], 4, 1)
         M₄ = [1.0 2.0 5.0 6.0 ; 3.0 4.0 7.0 8.0 ; 9.0 10.0 13.0 14.0 ; 11.0 12.0 15.0 16.0]
 
-        # each block of the sequence is adapted to the matching block of the domain
         for (A, b, expected) ∈ (
                 (LinearOperator(𝒯₁ × 𝒯₀, 𝒯₀ × 𝒯₁, Float64[1 2 3 ; 4 5 6 ; 7 8 9]),
                     Sequence(𝒯₂ × 𝒯₀, [10.0, 20.0, 30.0, 40.0]), [170.0, 380.0, 590.0]), # M * [10, 20, 40]
@@ -73,12 +70,10 @@
         row = LinearOperator(𝒯₁², 𝒯₀, [1.0 2.0 3.0 4.0])
         b₄ = Sequence(𝒯₁², [10.0, 20.0, 30.0, 40.0]) # row * b₄ = 300
         for (A, b, c, α, β, expected) ∈ (
-                # b is truncated blockwise to [1, 2, 4, 5]
                 (LinearOperator(𝒯₁², 𝒯₁², M₄), Sequence(𝒯₂^2, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]), fill(100.0, 𝒯₁²), 2.0, 3.0,
                     300.0 .+ 2.0 .* (M₄ * [1.0, 2.0, 4.0, 5.0])),
                 (row, b₄, Sequence(𝒯₂, [999.0, 999.0, 7.0]), 1.0, 0.0, [300.0, 0.0, 0.0]),
                 (row, b₄, Sequence(𝒯₂, [1.0, 2.0, 3.0]), 1.0, 2.0, [302.0, 4.0, 6.0]),
-                # only the order 0 coefficient of each block of the domain meets b
                 (row, Sequence(𝒯₀², [10.0, 30.0]), Sequence(𝒯₀, [5.0]), 1.0, 2.0, [2.0 * 5.0 + 1.0 * 10.0 + 3.0 * 30.0]))
             @test mul!(c, A, b, α, β) == Sequence(space(c), expected)
         end
@@ -99,7 +94,6 @@
         @test (true * I) * a == a
         @test (2 * I) * a == Sequence(𝒯₁, [20.0, 40.0])
 
-        # mul! with an operator that is not a LinearOperator
         @test mul!(Sequence(𝒯₁, [100.0, 200.0]), UniformScalingOperator(2.0), a, 3.0, 0.5) == Sequence(𝒯₁, [110.0, 220.0])
         @test mul!(Sequence(𝒯₁, [1000.0, 2000.0]), Negate(A), a, 1.0, 0.0) == Sequence(𝒯₁, [-50.0, -110.0])
     end
@@ -110,7 +104,6 @@
         @test [1 2 3 ; 4 5 6] * b == Sequence(𝕂^2, [14.0, 32.0])
         @test RadiiPolynomial.LinearAlgebra.Diagonal([2.0, 3.0, 4.0]) * b == Sequence(𝕂^3, [2.0, 6.0, 12.0])
 
-        # a Vector of Sequences and Numbers is read as a sequence on a cartesian space
         s = Sequence(𝒯₁, [1.0, 2.0])
         @test LinearOperator(𝒯₁ × 𝒯₀, 𝒯₀, [1.0 2.0 3.0]) * [s, Sequence(𝒯₀, [3.0])] == Sequence(𝒯₀, [14.0])
         @test LinearOperator(𝒯₁ × 𝕂, 𝒯₀, [1.0 2.0 3.0]) * [s, 5.0] == Sequence(𝒯₀, [20.0])
@@ -132,23 +125,20 @@
         ℓ = ξ'
         @test codomain(ℓ) == ScalarSpace()
         @test ℓ * a == Sequence(ScalarSpace(), [sum(conj(ξ[k]) * a[k] for k ∈ -1:1)])
-        # symmetric domain against a plain space
         ℓ_even = Sequence(evensym(Fourier(1, 1.0)), [1.0, 2.0])'
         @test ℓ_even * a == ℓ_even * project(a, evensym(Fourier(1, 1.0)))
 
-        # on an `InfiniteSequence`: a `Sequence`, the error meets the dual norm and is carried by the coefficient
         X = Ell1(GeometricWeight(interval(2.0)))
         iξ, ia = interval(ξ), InfiniteSequence(interval(a), X; total_error = interval(0.125))
         @test iξ' * ia isa Sequence{ScalarSpace,Vector{Complex{Interval{Float64}}}}
         v = (iξ' * ia)[1]
         @test in_interval((ℓ * a)[1], v)
         @test radius(real(v)) ≥ sup(opnorm(iξ', X)) * 0.125
-        # a sequence enclosed by `ia`
+        # x lies in the ball `ia`
         x = a + Sequence(Fourier(3, 1.0), [0.001, 0.0, 0.01im, -0.02, 0.0, 0.0, 0.001])
         @test sup(norm(interval(x - a), X)) ≤ 0.125
         @test in_interval((ℓ * x)[1], v)
 
-        # composition: upper bound of the norm
         g = Sequence(Fourier(1, 1.0), interval.(complex.([0.5, 1.0, 0.5])))
         C = ComposedOperator(iξ', Multiplication(g))
         @test isequal_interval(opnorm(C, X), opnorm(iξ', X) * norm(g, X))

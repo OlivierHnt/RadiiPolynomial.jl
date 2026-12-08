@@ -1,6 +1,6 @@
 @testset "Utilities" begin
 
-    # an interval must be thin to be zero or one, containing the value is not enough
+    # only a thin interval is zero or one
     @testset "_safe_iszero and _safe_isone" begin
         for (f, v) ∈ ((RadiiPolynomial._safe_iszero, 0.0), (RadiiPolynomial._safe_isone, 1.0))
             @test f(v)
@@ -17,7 +17,7 @@
         @test RadiiPolynomial._safe_isequal(1.0, 1.0)
         @test !RadiiPolynomial._safe_isequal(1.0, 2.0)
 
-        # the bounds are compared, so an interval which is not thin is equal to itself
+        # the bounds are compared: a wide interval equals itself
         @test RadiiPolynomial._safe_isequal(interval(0.0, 1.0), interval(0.0, 1.0))
         @test !RadiiPolynomial._safe_isequal(interval(0.0, 1.0), interval(0.0, 1.0000001))
 
@@ -39,12 +39,10 @@
     end
 
     @testset "_no_alloc_reshape" begin
-        # a base space needs no reshape
         for a ∈ (Sequence(Taylor(2), [1.0, 2.0, 3.0]), Sequence(Fourier(1, 1.0), [1.0, 2.0, 3.0]))
             @test RadiiPolynomial._no_alloc_reshape(a) === coefficients(a)
         end
 
-        # a tensor space gives a column-major array sharing the memory of the coefficients
         s = Taylor(1) ⊗ Taylor(2)
         @test dimensions(s) == (2, 3)
         b = Sequence(s, collect(1.0:6.0))

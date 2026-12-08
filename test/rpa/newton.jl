@@ -6,7 +6,7 @@ end
 
 @testset "Newton" begin
 
-    # a criterion maps (|F(x)|, |DF(x)\F(x)|, tol, ϵ) to (converged, tolerance used)
+    # (|F(x)|, |DF(x)\F(x)|, tol, ϵ) ↦ (converged, tolerance used)
     @testset "convergence criteria" begin
         residual_tol = RadiiPolynomial.ResidualTolCriterion()
         residual = RadiiPolynomial.ResidualCriterion()
@@ -16,7 +16,7 @@ end
         @test residual_tol(0.5, 999.0, 1.0, 1e-16) == (true, 1.0)
         @test residual_tol(2.0, 0.0, 1.0, 1e-16) == (false, 1.0)
 
-        # the tolerance used is max(tol, √ϵ (1 + n)) with n the residual or the step
+        # tolerance used: max(tol, √ϵ (1 + n)), n the residual or the step
         z_a = max(1e-12, sqrt(1e-16) * (1 + 0.5))
         z_b = max(1e-12, sqrt(1e-16) * (1 + 1e-10))
         @test residual(0.5, 0.0, 1e-12, 1e-16) == (false, z_a)
@@ -24,7 +24,6 @@ end
         @test step(0.0, 0.5, 1e-12, 1e-16) == (false, z_a)
         @test step(999.0, 0.5, 1.0, 1e-16) == (true, 1.0)
 
-        # both must hold, and the tolerance used is the smallest of the two
         @test combined(1e-10, 1e-10, 1e-12, 1e-16) == (true, z_b)
         @test combined(0.5, 1e-10, 1e-12, 1e-16) == (false, min(z_a, z_b))
         @test combined(0.5, 2.0, 1.0, 1e-16) == (false, 1.0)
@@ -40,7 +39,6 @@ end
         @test x == sqrt(2)
         @test (x, success) isa Tuple{Float64,Bool}
 
-        # `newton!` with allocated or given buffers agrees with `newton`
         @test newton!(F_DF!, 1.0) == newton!(F_DF!, 1.0, 0.0, 0.0) == (x, true)
 
         y, success_y = newton(F_DF, 10.0)
@@ -54,7 +52,6 @@ end
         end
 
         @testset "maxiter" begin
-            # two hand-unrolled steps xₙ₊₁ = xₙ - f(xₙ) / f'(xₙ) from a start far from the root
             x₀ = 100.0
             x₁ = x₀ - (x₀^2 - 2) / (2x₀)
             x₂ = x₁ - (x₁^2 - 2) / (2x₁)
@@ -64,7 +61,7 @@ end
             @test success_y
             @test y ≈ sqrt(2) atol = 1e-12
 
-            # F = 1 and DF = 1 have no root: the iterates are 1, 0, -1, -2
+            # F = DF = 1: iterates 1, 0, -1, -2
             @test newton(x -> (1.0, 1.0), 1.0; maxiter = 3, tol = 1e-15) == (-2.0, false)
         end
 
@@ -75,7 +72,6 @@ end
         @test isempty(_newton_stdout(() -> newton(F_DF, 1.0; verbose = false)))
     end
 
-    # the decoupled equations x₁² = 2 and x₂² = 3
     @testset "newton!: in-place problems" begin
         function F_DF!(F, DF, x)
             F[1] = x[1]^2 - 2
@@ -95,14 +91,13 @@ end
             return F, DF
         end
 
-        # the initial guess is mutated and returned
         a = Sequence(Taylor(1), [1.0, 1.0])
         x, success = newton!(F_DF_seq!, a)
         @test success
         @test x === a
         @test coefficients(x) ≈ [sqrt(2), sqrt(3)] atol = 1e-12
 
-        # buffers filled with `Inf` to catch an entry left unwritten
+        # `Inf` buffers catch an unwritten entry
         b = Sequence(Taylor(1), [1.0, 1.0])
         x, success = newton!(F_DF_seq!, b, fill(Inf, Taylor(1)), fill(Inf, Taylor(1), Taylor(1)))
         @test success
@@ -110,7 +105,7 @@ end
         @test coefficients(b) ≈ [sqrt(2), sqrt(3)] atol = 1e-12
     end
 
-    # `F_DF(x)` may return its values on a larger space than the one of `x`, on which they are projected
+    # values on a larger space are projected
     @testset "_copy_maybeinplace! and _sub_maybeinplace!" begin
         𝒯₁, 𝒯₂ = Taylor(1), Taylor(2)
         y = Sequence(𝒯₂, [1.0, 2.0, 3.0])
@@ -131,9 +126,6 @@ end
         @test coefficients(RadiiPolynomial._sub_maybeinplace!(A(), D)) == [9.0 18.0; 27.0 36.0]
     end
 
-    #= A map and a Jacobian returned on the plain Fourier space are compressed onto the symmetric
-       space of the unknown. The compression keeps the whole orbit of each coefficient, so a
-       linear problem converges in a single step. =#
     @testset "map and Jacobian returned on the desymmetrized space" begin
         ℱ = Fourier(2, 1.0)
         es = evensym(ℱ)

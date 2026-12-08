@@ -99,7 +99,7 @@ struct CauchyEnvelope{T,M<:Tuple} <: Envelope
     μ :: M
 end
 
-_envelope(e::CauchyEnvelope, ::SequenceSpace, k) = e.C / prod(e.μ .^ abs.(k))
+_envelope(e::CauchyEnvelope, ::SequenceSpace, k) = e.C / prod(e.μ .^ exact.(abs.(k)))
 
 # several envelopes of the same coefficients: the smallest at each index
 struct JointEnvelope{E<:Envelope} <: Envelope

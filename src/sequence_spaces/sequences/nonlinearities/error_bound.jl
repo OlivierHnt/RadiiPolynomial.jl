@@ -1,21 +1,20 @@
 # error of the grid evaluation of f ∘ a, by Cauchy's estimates on the polyannuli of radii μ
 
-#= finite error, tail error, input error, the order of the coefficients kept, their envelope, and the norm of
-   the envelopes of the noise among them.
+#= finite error, tail error, the order of the coefficients kept, their envelope, and the norm of the envelopes
+   of the noise among them.
 
    c holds the coefficients which may be kept, and d all the ones computed by the grid, c among them. The
    tail is made of the coefficients of d which are not kept, and of the ones past d, which were not
    computed and are bounded by Cauchy's estimate.
 
    μ is one tuple of radii, or several: each gives an estimate, and each index is bounded by the smallest =#
-function _grid_error(f, a, c, d, ν, ε, ρ, μ, circle_points = 2^5)
+function _grid_error(f, a, c, d, ν, μ)
     envelope = _cauchy_envelope(f, a, μ)
     N_v = _kept_order(c, envelope)
     noise = _charge(c, envelope, N_v, ν)
     kept, discarded = _computed_error(d, envelope, _coef_fft_size(space(c), space(a)), ν, N_v)
     tail = discarded + _tail(space(d), envelope, ν)
-    pert = _safe_iszero(ε) ? zero(tail) : _perturbation_bound(f, a, ρ, ν, μ, circle_points) * ε
-    return kept, tail, pert, N_v, envelope, noise
+    return kept, tail, N_v, envelope, noise
 end
 
 _cauchy_envelope(f, a, μ::Tuple) = CauchyEnvelope(maximum(μᵢ -> _contour(f, a, μᵢ), _polyannulus_corners(space(a), μ)), μ)
@@ -91,7 +90,7 @@ _tail(s::SequenceSpace, e::JointEnvelope, ν::Tuple) =
 function _tails(s::SequenceSpace, ρ::NTuple{N}) where {N}
     directions, K = _directions(s), Tuple(order(s))
     box, tail = map(_geometric_box, directions, ρ, K), map(_geometric_tail, directions, ρ, K)
-    return ntuple(i -> prod(box[1:i-1]; init = one(tail[i])) * tail[i] * prod(box[i+1:N] .+ tail[i+1:N]; init = one(tail[i])), Val(N))
+    return ntuple(i -> prod(ntuple(j -> j < i ? box[j] : j == i ? tail[j] : box[j] + tail[j], Val(N))), Val(N))
 end
 
 # Σ ρ^|k| over |k| ≤ N and over |k| > N; over 0 ≤ k ≤ N and k > N in a Taylor direction
@@ -146,12 +145,54 @@ function _prod_with_one_of(x::NTuple{N}, y::NTuple{N}) where {N}
     return p
 end
 
-# contour constant of f within ρ of the image of a, carried from ν̄ to the norm at ν; of several radii, the
-# first ones
-_perturbation_bound(f, a::Sequence, ρ, ν, ν̄::AbstractVector, circle_points = 2^5) = _perturbation_bound(f, a, ρ, ν, first(ν̄), circle_points)
-_perturbation_bound(f, a::Sequence, ρ, ν, ν̄, circle_points = 2^5) =
-    maximum(z -> maximum(μ -> _contour(f, a + z, μ), _polyannulus_corners(space(a), ν̄)), _circle(eltype(a), ρ, circle_points)) *
-        prod((ν̄ .+ ν) ./ (ν̄ .- ν))
+#= bound on ‖f(a + h) - f(a)‖ for ‖h‖ ≤ ε, in the norm of weight ∏ νᵢ^|kᵢ|, which is a Banach algebra. With M
+   the largest norm of f(a + z) over |z| = ρ, the Taylor coefficient of order n of f at a is of norm at most
+   M / ρⁿ: to the first order,
+
+       ‖f(a + h) - f(a)‖ ≤ ‖f′(a)‖ ε + M ε² / (ρ (ρ - ε))
+
+   f′(a) is, over r, the Fourier coefficient of index 1 of z ↦ f(a + z) on the circle of radius r = ρ / 16. It
+   is computed with m = 8 points, which fold onto it the Taylor coefficients of order 1 + jm: an alias of norm
+   at most (M / ρ) (r / ρ)^jm, summed over j ≥ 1.
+
+   s is the space on whose grid f ∘ a is resolved, and μ the radii of the Cauchy estimates of f ∘ a: f′ is
+   analytic where f is =#
+function _perturbation_bound(f, a::Sequence, s::SequenceSpace, ν, ε, ρ, μ::AbstractVector)
+    m = 8
+    q = one(ρ) / exact(16)
+    M = _perturbation_constant(f, a, ρ, ν, μ)
+    alias = M / ρ * q ^ exact(m) / (exact(1) - q ^ exact(m))
+    derivative = min(_norm_bound(_circle_derivative(f, ρ * q, m), a, s, ν, μ) + alias, M / ρ) # M / ρ is Cauchy's estimate
+    return derivative * ε + M * ε ^ exact(2) / (ρ * (ρ - ε))
+end
+
+# w ↦ Σⱼ f(w + r ζʲ) ζ⁻ʲ / (m r), with ζ the m-th root of unity: f′(w) and its alias
+function _circle_derivative(f, r, m)
+    ζ = map(j -> cispi(one(r) * exact(2j) / exact(m)), 0:m-1)
+    return w -> sum(ζⱼ -> f(w + r * ζⱼ) * conj(ζⱼ), ζ) / (exact(m) * r)
+end
+
+# bound on the norm of g ∘ a, of weight ∏ νᵢ^|kᵢ|: the coefficients computed by the grid of the space s are all
+# counted as discarded, and the others are bounded by Cauchy's estimate
+function _norm_bound(g, a::Sequence, s::SequenceSpace, ν, μ)
+    d = _grid_coefficients(g, _grid_space(s, space(a)), _image_eltype(g, eltype(a)), a; grid = s)
+    envelope = _cauchy_envelope(g, a, μ)
+    return _computed_error(d, envelope, _coef_fft_size(s, space(a)), ν, map(_ -> -1, ν))[2] + _tail(space(d), envelope, ν)
+end
+
+# the smallest constant met between ν and the first radii of μ, on which f stays analytic: the contour grows with
+# the radius, and what carries it to the norm at ν grows as the radius nears ν
+function _perturbation_constant(f, a::Sequence, ρ, ν, μ::AbstractVector)
+    ν_mag, μ_mag = _mag.(ν), _mag.(first(μ))
+    constant(t) = _perturbation_constant(f, a, ρ, ν, _maybe_interval.(eltype(a), _interpolate(ν_mag, μ_mag, t)))
+    M(t) = (M_t = _mag(constant(t)); isfinite(M_t) ? M_t : Inf)
+    return constant(_golden_section(M, 0.0, 1.0, 1.0, M(1.0), 0.03))
+end
+
+# contour constant of f within ρ of the image of a, carried from ν̄ to the norm at ν
+_perturbation_constant(f, a::Sequence, ρ, ν, ν̄::Tuple, circle_points = 2^5) =
+    maximum(map(z -> maximum(μ -> _contour(f, a + z, μ), _polyannulus_corners(space(a), ν̄)), _circle(eltype(a), ρ, circle_points))) *
+        prod((ν̄ .+ ν) ./ (ν̄ .- ν)) # `map`: a `maximum` nested in another is not inferred
 
 # circle of radius ρ: enclosed in intervals, sampled in floating point
 _circle(::Type{<:RealOrComplexI}, ρ, _) = (ρ * cispi(interval(IntervalArithmetic.numtype(ρ), -1, 1)),)

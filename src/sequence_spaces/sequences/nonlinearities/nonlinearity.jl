@@ -48,7 +48,7 @@ function (nl::Nonlinearity)(a::InfiniteSequence; codomain::Union{Nothing,Sequenc
 
     ν = _analyticity_rate(real(eltype(a)), banachspace(a), space(seq_a))
 
-    ρ = _safe_iszero(ε) ? ε : exact(1) + ε # any ρ > ε is valid, with the bound ε M / (ρ - ε); here ρ - ε = 1
+    ρ = _safe_iszero(ε) ? ε : exact(1) + ε # any ρ > ε is valid: the input error is bounded on the disc of radius ρ
 
     _check_branch_cut_poles(nl, seq_a, ν, ρ) ||
         return throw(AnalyticityError(_safe_iszero(ε) ?
@@ -65,9 +65,10 @@ function (nl::Nonlinearity)(a::InfiniteSequence; codomain::Union{Nothing,Sequenc
         c = project(d, codomain)
     end
 
-    ν̄ = map(μ -> _maybe_interval.(eltype(a), μ), _optimize_decay(nl, c, d, seq_a, ν, ε, ρ))
+    ν̄ = map(μ -> _maybe_interval.(eltype(a), μ), _optimize_decay(nl, c, d, seq_a, ν, ρ))
 
-    finite_err, tail_err, pert, N_v, envelope, _ = _grid_error(nl.f, seq_a, c, d, ν, ε, ρ, ν̄)
+    finite_err, tail_err, N_v, envelope, _ = _grid_error(nl.f, seq_a, c, d, ν, ν̄)
+    pert = _safe_iszero(ε) ? zero(tail_err) : _perturbation_bound(nl.f, seq_a, space(c), ν, ε, ρ, ν̄)
     total_err = finite_err + tail_err + pert
 
     if any(N_v .< 0) # nothing is kept: every index is in the tail

@@ -1,14 +1,15 @@
 # auxiliary radii ν̄ of the Cauchy estimates
 
-#= The first radii minimize the bound, on the half-line from ν towards the decay rate of the coefficients of
+#= The input error does not enter: to the first order, its bound does not depend on the radii. The first radii
+   minimize the bound, on the half-line from ν towards the decay rate of the coefficients of
    f ∘ a. The largest radius of a direction is traded against the ones of the others, and no radii suit every
    index: past one dimension, each direction adds the radii of a half-line tilted towards it, whose estimate
    bounds the indices it suits =#
-function _optimize_decay(nl::Nonlinearity, c, d, a, ν, ε, ρ)
+function _optimize_decay(nl::Nonlinearity, c, d, a, ν, ρ)
     T = eltype(a)
     function total(args...)
-        finite_err, tail_err, pert, _, _, noise = _grid_error(nl.f, args...)
-        s = _mag(finite_err + tail_err + pert + noise) # the noise widens the coefficients
+        finite_err, tail_err, _, _, noise = _grid_error(nl.f, args...)
+        s = _mag(finite_err + tail_err + noise) # the noise widens the coefficients
         return isfinite(s) ? s : Inf
     end
 
@@ -18,17 +19,17 @@ function _optimize_decay(nl::Nonlinearity, c, d, a, ν, ε, ρ)
     analytic = _analyticity_test(nl, a_mid, _mag(ρ))
     # the rigorous check is slow when it fails: it only runs once the floating-point check `analytic` has passed
     verified(μ) = _isentire(nl) || (analytic(μ) && _check_branch_cut_poles(nl, a, _maybe_interval.(T, μ), ρ))
-    function search(ε, ν̂)
-        μ = _best_rate(μ -> total(a_mid, c_mag, d_mag, ν_mag, _mag(ε), _mag(ρ), μ, 4), analytic, ν_mag, ν̂)
-        return μ === nothing ? nothing : _refine_radius(μ -> total(a, c, d, ν, ε, ρ, _maybe_interval.(T, μ)), verified, ν_mag, μ)
+    function search(ν̂)
+        μ = _best_rate(μ -> total(a_mid, c_mag, d_mag, ν_mag, μ), analytic, ν_mag, ν̂)
+        return μ === nothing ? nothing : _refine_radius(μ -> total(a, c, d, ν, _maybe_interval.(T, μ)), verified, ν_mag, μ)
     end
 
     ν̂ = _proposed_radius(c, ν_mag)
-    ν̄ = search(ε, ν̂)
+    ν̄ = search(ν̂)
     ν̄ === nothing && return throw(AnalyticityError("no auxiliary radius ν̄ > ν = $(ν_mag) keeps `f` analytic within $(ρ) of the contour: analyticity violated"))
     radii = [ν̄]
     for i ∈ 1:ifelse(length(ν̂) == 1, 0, length(ν̂)) # in one dimension, the half-line is the only one
-        μ = search(zero(ε), _tilted(ν_mag, ν̂, i)) # the input error is bounded with the first radii
+        μ = search(_tilted(ν_mag, ν̂, i))
         μ === nothing || push!(radii, μ)
     end
     return radii

@@ -215,13 +215,37 @@ end
         @test sup(tail_error(b2)) > 0
     end
 
+    @testset "InfiniteSequence: the input error is bounded to the first order" begin
+        RP = RadiiPolynomial
+        a = Sequence(Taylor(3), interval.([1.0, 0.5, 0.1, 0.01]))
+        ν, μ = (interval(1.2),), [(interval(2.0),)]
+        bound(ε) = sup(RP._perturbation_bound(exp, a, Taylor(16), ν, interval(ε), interval(1) + interval(ε), μ))
+        M(ε) = sup(RP._perturbation_constant(exp, a, interval(1) + interval(ε), ν, μ[1]))
+        # the coefficients of a are positive: ‖exp(a)‖ = exp(a(ν)), and a constant h = ε gives
+        # ‖exp(a + h) - exp(a)‖ = ‖exp(a)‖ (e^ε - 1), which the bound encloses within 1% for a small ε
+        norm_exp = exp(1.0 + 0.5 * 1.2 + 0.1 * 1.2^2 + 0.01 * 1.2^3)
+        @test norm_exp * expm1(1e-4) ≤ bound(1e-4) ≤ 1.01 * norm_exp * expm1(1e-4)
+        # far below Cauchy's estimate M ε / (ρ - ε), and never above it, even for a large ε
+        @test 10 * bound(1e-4) < M(1e-4) * 1e-4
+        @test norm_exp * expm1(0.5) ≤ bound(0.5) ≤ M(0.5) * 0.5 * (1 + 1e-12)
+        # the derivative of the circle: f′ and the alias of its 8 points, the Taylor coefficients of order 9, 17, …
+        D = RP._circle_derivative(exp, 0.5, 8)
+        @test D(0.3) ≈ exp(0.3) * (1 + 0.5^8 / factorial(9)) rtol = 1e-9
+        # end to end: the error of the result covers the image of a point of the ball
+        A = InfiniteSequence(a, ℓ¹ν(1.2); total_error = interval(1e-4))
+        r = exp(A)
+        shifted = exp(InfiniteSequence(a + interval(1e-4), ℓ¹ν(1.2)))
+        @test sup(norm(sequence(shifted) - project(sequence(r), space(shifted)), ℓ¹ν(1.2))) ≤ sup(total_error(r))
+        @test sup(total_error(r)) ≤ 1.02 * norm_exp * expm1(1e-4)
+    end
+
     @testset "InfiniteSequence: the input-error bound sweeps every corner of the polyannulus" begin
         function corner_bounds(seq, ν, ν̄, ε)
             ρ = interval(1) + interval(ε)
             circle = ρ * cispi(interval(-1, 1))
             transfer = prod((ν̄ .+ ν) ./ (ν̄ .- ν))
             W = [sup(RadiiPolynomial._contour(exp, seq + circle, μ) * transfer) for μ ∈ RadiiPolynomial._polyannulus_corners(space(seq), ν̄)]
-            return W, sup(RadiiPolynomial._perturbation_bound(exp, seq, ρ, ν, ν̄))
+            return W, sup(RadiiPolynomial._perturbation_constant(exp, seq, ρ, ν, ν̄))
         end
 
         # the negative modes dominate: the corner 1/ν̄ carries the largest bound, W[1] being the corner ν̄
@@ -409,14 +433,14 @@ end
                 continue
             end
             @test isfinite(sup(total_error(r)))
-            ν̄ = RadiiPolynomial._optimize_decay(pow, sequence(r), sequence(r), sequence(a), (interval(1.3),), total_error(a), total_error(a))
+            ν̄ = RadiiPolynomial._optimize_decay(pow, sequence(r), sequence(r), sequence(a), (interval(1.3),), total_error(a))
             @test all(μ -> RadiiPolynomial._check_branch_cut_poles(pow, sequence(a), interval.(μ), total_error(a)), ν̄)
         end
 
         # a branch cut swallowing the whole plane leaves no radius feasible
         a = InfiniteSequence(Sequence(Taylor(3), interval.([1.5, 0.1, 0.01, 1e-3])), ℓ¹ν(1.3))
         nl = Nonlinearity(x -> x^0.7, Complex{Interval{Float64}}[], interval(-Inf, Inf))
-        @test_throws AnalyticityError RadiiPolynomial._optimize_decay(nl, sequence(a), sequence(a), sequence(a), (interval(1.3),), total_error(a), total_error(a))
+        @test_throws AnalyticityError RadiiPolynomial._optimize_decay(nl, sequence(a), sequence(a), sequence(a), (interval(1.3),), total_error(a))
     end
 
     @testset "the noise is enclosed by its envelope" begin
@@ -478,6 +502,19 @@ end
         @test alias(Taylor(7), (n,), (ν,), (μ,), (K,)) ≈ alias(Taylor(K), (n,), (ν,), (μ,), (K,))
     end
 
+    @testset "the noise enclosed by its envelope stays guaranteed" begin
+        e = RadiiPolynomial.CauchyEnvelope(interval(3.0), (interval(2.0), interval(1.5)))
+        @test isguaranteed(RadiiPolynomial._envelope(e, Taylor(3) ⊗ Chebyshev(3), (1, 2)))
+        @test isguaranteed(RadiiPolynomial._envelope(RadiiPolynomial.CauchyEnvelope(interval(3.0), (interval(2.0),)), Taylor(3), 2))
+        f = Nonlinearity(z -> exact(1) / (exact(30) + z), [interval(-30) + interval(0)*im], interval(-Inf, -30))
+        for s ∈ (Taylor(1) ⊗ Chebyshev(4), Fourier(1, 1.0) ⊗ Chebyshev(4))
+            c = Sequence(s, interval.([0.1 * (i % 7 + 1) for i ∈ 1:dimension(s)]))
+            y = f(InfiniteSequence(c, Ell1((GeometricWeight(interval(1)), GeometricWeight(interval(1.05))))))
+            @test all(x -> isguaranteed(real(x)) && isguaranteed(imag(x)), coefficients(sequence(y)))
+            @test isguaranteed(total_error(y))
+        end
+    end
+
     @testset "several radii: each index is bounded by the smallest estimate" begin
         RP = RadiiPolynomial
         s, ν, n = Taylor(5) ⊗ Chebyshev(7), (1.1, 1.2), (8, 16)
@@ -499,7 +536,7 @@ end
         c = zeros(Interval{Float64}, Taylor(2) ⊗ Chebyshev(4)); c[(0,0)] = interval(2); c[(1,0)] = interval(0.01); c[(0,1)] = interval(0.1)
         a = InfiniteSequence(c, Ell1((GeometricWeight(interval(1)), GeometricWeight(interval(1.05)))))
         r = f(a)
-        radii = RP._optimize_decay(f, sequence(r), sequence(r), sequence(a), (interval(1.0), interval(1.05)), total_error(a), total_error(a))
+        radii = RP._optimize_decay(f, sequence(r), sequence(r), sequence(a), (interval(1.0), interval(1.05)), total_error(a))
         @test length(radii) == 3
         @test all(μ -> RP._check_branch_cut_poles(f, sequence(a), interval.(μ), total_error(a)), radii)
         @test sup(norm(sequence(r) - inv(exact(1) + sequence(a)), banachspace(a))) ≤ 1e-10 + sup(total_error(r))

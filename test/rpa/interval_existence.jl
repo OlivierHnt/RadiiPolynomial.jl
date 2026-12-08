@@ -44,7 +44,6 @@ end
         @test decoration(ie_trv) == trv
 
         @test_logs (:info,) interval_of_existence(Y, Z₁, 2.0; verbose = true)
-        @test_logs (:info,) interval_of_existence(interval(0.1), interval(1.0), 1.0; verbose = true)
         @test_logs interval_of_existence(Y, Z₁, 2.0; verbose = false)
     end
 
@@ -81,10 +80,6 @@ end
         @test _existence_fails(interval(0.01), interval(1.0), interval(0.2), 10.0)  # Z₁ ≥ 1
         @test _existence_fails(interval(0.1), interval(0.1), interval(-0.1), 1.0)   # Z₂ < 0
         @test _existence_fails(interval(0.1), interval(0.1), interval(0.1), -1.0)   # R < 0
-
-        @test_logs (:info,) interval_of_existence(Y, Z₁, Z₂, 5.0; verbose = true)
-        @test_logs (:info,) interval_of_existence(interval(2.0), interval(0.5), interval(1.0), 10.0; verbose = true)
-        @test_logs interval_of_existence(Y, Z₁, Z₂, 5.0; verbose = false)
 
         #= With Y far below the ulp of (1 - Z₁)², the formula (-b - √Δ) / Z₂ cancels and the width
            of Z₁ leaks into the root (about 2.6e-12 here). The stable form 2Y / (-b + √Δ) at

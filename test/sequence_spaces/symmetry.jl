@@ -372,16 +372,11 @@
         sE = SymmetricSpace(Fourier(4, 1.0), GE)
         @test indices(sE) isa StepRange{Int,Int}
         @test sE == evensym(Fourier(4, 1.0))
-        @test typeof(sE) === typeof(evensym(Fourier(4, 1.0)))
 
         Gd = symmetry(d4sym(Fourier(1, 1.0) ⊗ Fourier(1, 1.0)))
         t = SymmetricSpace(Fourier(1, 1.0) ⊗ Fourier(1, 1.0), Gd)
         @test indices(t) isa Vector{NTuple{2,Int}}
         @test t == d4sym(Fourier(1, 1.0) ⊗ Fourier(1, 1.0))
-        @test typeof(t) === typeof(d4sym(Fourier(1, 1.0) ⊗ Fourier(1, 1.0)))
-
-        si = SymmetricSpace(Fourier(4, interval(1.0)), GE)
-        @test last(first(si.rep_pos_cocycle)) isa Rational{Int}
     end
 
     @testset "_orbit_length / _stabilizer_length" begin

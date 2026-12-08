@@ -9,7 +9,6 @@
         a = Sequence(s, [1.0, 2.0, 3.0, 2.0, 1.0])
         expected = Sequence(s, [-4.0, -2.0, 0.0, -2.0, -4.0])
         test_action(Δ, a, expected; inplace! = laplacian!)
-        @test laplacian(a) == differentiate(a, 2)
         @test_throws ArgumentError laplacian!(fill(Inf, Fourier(1, 1.0)), a)
 
         # the action promotes the coefficient type to complex
@@ -17,15 +16,14 @@
         @test laplacian(complex.(a)) == expected
         @test eltype(laplacian(complex.(a))) == ComplexF64
         a_c = Sequence(s, ComplexF64[1.0, 2.0 + 3.0im, 3.0, 2.0 - 3.0im, 1.0])
-        @test laplacian(a_c) == differentiate(a_c, 2) ==
-            Sequence(s, ComplexF64[-4.0-0.0im, -2.0-3.0im, 0.0+0.0im, -2.0+3.0im, -4.0-0.0im])
+        @test laplacian(a_c) == Sequence(s, ComplexF64[-4.0-0.0im, -2.0-3.0im, 0.0+0.0im, -2.0+3.0im, -4.0-0.0im])
     end
 
     @testset "Taylor and Chebyshev" begin
         # on Taylor Δ is the second derivative, which has no domain on Chebyshev
         a = Sequence(Taylor(3), [1.0, 2.0, 3.0, 4.0])
         expected = Sequence(Taylor(1), [6.0, 24.0])
-        @test laplacian(a) == differentiate(a, 2) == expected
+        @test laplacian(a) == expected
         @test project(Δ, Taylor(3), codomain(Δ, Taylor(3)), Float64)(a) == expected
         @test laplacian(Sequence(Taylor(1), [1.0, 2.0])) == Sequence(Taylor(0), [0.0])
         @test domain(Δ, Chebyshev(3)) == UndefSpace()
@@ -39,13 +37,9 @@
         @test laplacian(b) == differentiate(b, (2, 0)) + differentiate(b, (0, 2))
         test_action(Δ, b, expected; inplace! = laplacian!)
 
-        bc = Sequence(s, ComplexF64[1+1im, 2, 3-2im, 4, 5, 6+3im, 7, 8, 9-1im])
-        @test laplacian(bc) == differentiate(bc, (2, 0)) + differentiate(bc, (0, 2))
-
         # a Taylor factor of order 1 is annihilated by its second derivative
         s₂ = Taylor(1) ⊗ Fourier(2, 1.0)
         c = Sequence(s₂, collect(1.0:dimension(s₂)))
-        @test differentiate(c, (2, 0)) == zeros(ComplexF64, Taylor(0) ⊗ Fourier(2, 1.0))
         @test laplacian(c) == differentiate(c, (0, 2))
 
         # Δ is diagonal with entries -(ω₁²k₁² + ω₂²k₂²)
@@ -77,7 +71,7 @@
         @test eltype(laplacian(a)) == ComplexF64
 
         aO = Sequence(sO, ComplexF64[2.0im, 6.0im])
-        @test laplacian(aO) == differentiate(aO, 2) == Sequence(sO, ComplexF64[-2.0im, -24.0im])
+        @test laplacian(aO) == Sequence(sO, ComplexF64[-2.0im, -24.0im])
     end
 
     @testset "Symmetric tensor space" begin

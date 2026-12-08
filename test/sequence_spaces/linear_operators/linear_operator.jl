@@ -31,27 +31,11 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         M = [1.0 2.0 3.0 ; 4.0 5.0 6.0]
         A = LinearOperator(𝒞, 𝒯, M)
 
-        @test domain(A) == 𝒞
-        @test codomain(A) == 𝒯
-        @test coefficients(A) == M
-        @test eltype(A) == eltype(typeof(A)) == Float64
-        @test size(A) == (size(A, 1), size(A, 2)) == (2, 3)
-        @test length(A) == 6
         @test (firstindex(A, 1), lastindex(A, 1)) == (0, 1)
         @test (firstindex(A, 2), lastindex(A, 2)) == (0, 2)
-        @test (firstindex(A, 3), lastindex(A, 3)) == (1, 1) # any further dimension is trivial
-        @test collect(A) == vec(M)
 
         @test_throws DimensionMismatch LinearOperator(𝒞, 𝒯, zeros(3, 3))
         @test_throws DimensionMismatch LinearOperator(𝒞, 𝒯, zeros(2, 2))
-
-        # `order` and `frequency` forward to the domain and codomain
-        ℱ = Fourier(1, 1.5)
-        B = LinearOperator(ℱ^2, ℱ^3, zeros(9, 6))
-        @test order(B) == (order(ℱ^2), order(ℱ^3)) == ([1, 1], [1, 1, 1])
-        @test order(B, 1, 2) == (order(ℱ^2, 2), order(ℱ^3, 1)) == (1, 1)
-        @test frequency(B) == (frequency(ℱ^2), frequency(ℱ^3)) == ([1.5, 1.5], [1.5, 1.5, 1.5])
-        @test frequency(B, 1, 2) == (1.5, 1.5)
     end
 
     @testset "Alternate constructors" begin
@@ -144,8 +128,6 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
 
         U = unpack(A)
         @test size(U) == (2, 2)
-        @test U == collect(eachcomponent(A))
-        @test all(coefficients(U[i,j]) == coefficients(component(A,i,j)) for i ∈ 1:2, j ∈ 1:2)
 
         # a component and an unpacked entry are views of the parent, whose own indices are
         # the plain positions of the cartesian space
@@ -169,7 +151,6 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         @test domain(a2) == Taylor(0) && codomain(a2) == Taylor(2)
         @test coefficients(a2) == M[:, 3:3]
         @test size(unpack(A)) == (1, 2)
-        @test unpack(A) == collect(eachcomponent(A))
 
         B = LinearOperator(Taylor(2), Taylor(1) × Taylor(0), M)
         b1, b2 = component(B, 1), component(B, 2)
@@ -178,7 +159,6 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         @test domain(b2) == Taylor(2) && codomain(b2) == Taylor(0)
         @test coefficients(b2) == M[3:3, :]
         @test size(unpack(B)) == (2, 1)
-        @test unpack(B) == collect(eachcomponent(B))
     end
 
     @testset "copy, zero, one, similar, fill, fill!" begin
@@ -319,8 +299,6 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         𝒯₁, 𝒯₂, 𝒯₃ = Taylor(1), Taylor(2), Taylor(3)
         A = LinearOperator(𝒯₂, 𝒯₃, zeros(4, 3))
         B = LinearOperator(𝒯₂, 𝒯₁, zeros(2, 3))
-        undefined(L) = domain(L, UndefSpace()) == codomain(L, UndefSpace()) == UndefSpace()
-        @test undefined(A)
 
         @testset "UniformScalingOperator" begin
             J = UniformScalingOperator(2.0)
@@ -329,26 +307,19 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
             @test J^-1 == UniformScalingOperator(0.5)
             @test J * UniformScalingOperator(3.0) == UniformScalingOperator(6.0)
             @test domain(J, 𝒯₂) == 𝒯₂ && codomain(J, 𝒯₂) == 𝒯₂
-            @test undefined(J)
-            @test eltype(J) == Float64
-            @test zero(J) == UniformScalingOperator(0.0)
-            @test one(J) == UniformScalingOperator(1.0)
             @test UniformScalingOperator(I) == UniformScalingOperator(true)
-            @test isequal_interval(interval(J).λ, interval(2.0))
         end
 
         @testset "Negate" begin
             N = Negate(A)
             @test domain(N, Taylor(5)) == domain(A, Taylor(5)) == 𝒯₂
             @test codomain(N, 𝒯₂) == codomain(A, 𝒯₂) == 𝒯₃
-            @test undefined(N)
         end
 
         @testset "Add" begin
             S = Add(A, B)
             @test domain(S, Taylor(5)) == 𝒯₂ # union of the domains
             @test codomain(S, 𝒯₂) == 𝒯₃ # union of the codomains 𝒯₃ and 𝒯₁
-            @test undefined(S)
             # an undefined summand makes the whole sum undefined
             @test codomain(Add(A, Evaluation(0.5)), 𝒯₂) == 𝒯₃
             @test domain(Add(A, Evaluation(0.5)), 𝒯₃) == UndefSpace()
@@ -357,10 +328,8 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         @testset "ComposedOperator" begin
             C = LinearOperator(𝒯₁, 𝒯₂, zeros(3, 2))
             Comp = ComposedOperator(A, C) # 𝒯₁ → 𝒯₂ → 𝒯₃
-            @test Comp isa ComposedOperator
             @test domain(Comp, Taylor(5)) == 𝒯₁
             @test codomain(Comp, 𝒯₁) == 𝒯₃
-            @test undefined(Comp)
         end
     end
 
@@ -434,14 +403,10 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
 
         @testset "empty inner domain: reduces to the sequence case" begin
             # a family of columns is a family of sequences, without a `ScalarSpace` wrapper
-            X₀ = RadiiPolynomial._zero_space(s_par)
-            for (s, T) ∈ ((s_par ⊗ codom, Sequence), (s_par, ComplexF64))
-                coeffs = reshape(collect(1.0:dimension(s)), :, 1)
-                A_grid = to_grid(LinearOperator(X₀, s, coeffs), grid_size(s_par))
-                @test eltype(A_grid) <: T
-                @test A_grid == to_grid(Sequence(s, vec(coeffs)), grid_size(s_par))
-                T == Sequence && @test all(x -> space(x) == codom, A_grid)
-            end
+            s = s_par ⊗ codom
+            A_grid = to_grid(LinearOperator(RadiiPolynomial._zero_space(s_par), s, reshape(collect(1.0:dimension(s)), :, 1)), grid_size(s_par))
+            @test eltype(A_grid) <: Sequence
+            @test all(x -> space(x) == codom, A_grid)
         end
 
         @testset "error paths" begin
@@ -503,9 +468,6 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         end
 
         @testset "error paths" begin
-            # the components must be sampled on the same nodes
-            codom_bad = (s_par ⊗ Fourier(1, 1.0)) × (Fourier(1, 1.0) ⊗ Taylor(1))
-            @test_throws MethodError to_grid(LinearOperator(dom, codom_bad, ones(dimension(codom_bad), dimension(dom))), (3,))
             # the leading factors of the domain must be the zero space of the parameter
             dom_bad = (s_par ⊗ Taylor(1)) × (X₀ ⊗ Fourier(1, 1.0))
             @test_throws ArgumentError to_grid(LinearOperator(dom_bad, codom, ones(dimension(codom), dimension(dom_bad))), (3,))

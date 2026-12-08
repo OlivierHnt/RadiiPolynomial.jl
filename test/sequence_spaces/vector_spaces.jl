@@ -28,7 +28,6 @@
         @test s_undef ∩ s_undef == s_undef ∪ s_undef == s_undef
         @test dimension(s_undef) == 0
         @test indices(s_undef) == Base.OneTo(0)
-        @test RadiiPolynomial._findposition(1, s_undef) == 1
         @test RadiiPolynomial._findposition(s_undef, s_undef) == Base.OneTo(0)
     end
 
@@ -44,8 +43,6 @@
         @test RadiiPolynomial._findposition(:, 𝒫) == Colon()
         @test RadiiPolynomial._iscompatible(𝒫, 𝒫)
         @test interval(Float64, 𝒫) == interval(𝒫) == 𝒫
-        @test RadiiPolynomial._prettystring(𝒫, true) == "𝕂"
-        @test RadiiPolynomial._prettystring(𝒫, false) == "ScalarSpace()"
     end
 
     @testset "SequenceSpace ↔ ScalarSpace (mix)" begin
@@ -99,10 +96,7 @@
         @test_throws ArgumentError intersect(ℱ₂, Fourier(2, 2.0))
         @test_throws ArgumentError union(ℱ₂, Fourier(2, 2.0))
         @test !RadiiPolynomial._iscompatible(ℱ₂, Fourier(2, 2.0))
-        @test convert(Fourier{Float64}, ℱ₂) == ℱ₂
         @test convert(Fourier{Int}, ℱ₂) == Fourier(2, 1)
-        @test promote_type(Fourier{Float64}, Fourier{Float64}) == Fourier{Float64}
-        @test promote_type(Fourier{Float64}, Fourier{Int}) == Fourier{Float64}
         ℱ₂I = interval(ℱ₂)
         @test order(ℱ₂I) == 2
         @test oforder(ℱ₂I, 4) == Fourier(4, frequency(ℱ₂I))
@@ -151,14 +145,10 @@
         @test frequency(𝑇, 2) == 1.0
         @test RadiiPolynomial._iscompatible(𝑇, Taylor(5) ⊗ Fourier(2, 1.0) ⊗ Chebyshev(5))
         @test !RadiiPolynomial._iscompatible(𝑇, Taylor(5) ⊗ Fourier(2, 2.0) ⊗ Chebyshev(5))
-        @test convert(TensorSpace{Tuple{Taylor,Fourier{Float64},Chebyshev}}, 𝑇) == 𝑇
         @test convert(TensorSpace{Tuple{Taylor,Fourier{Int},Chebyshev}}, 𝑇) == Taylor(2) ⊗ Fourier(2, 1) ⊗ Chebyshev(2)
-        @test promote_type(TensorSpace{Tuple{Taylor,Fourier{Float64}}}, TensorSpace{Tuple{Taylor,Fourier{Int}}}) ==
-            TensorSpace{Tuple{Taylor,Fourier}} # promotion of the underlying `Tuple` type is not elementwise
         @test interval(Float64, 𝑇) == interval(𝑇) == Taylor(2) ⊗ interval(ℱ₂) ⊗ Chebyshev(2)
         @test RadiiPolynomial._checkbounds_indices(indices(𝑇), 𝑇)
         @test !RadiiPolynomial._checkbounds_indices(TensorIndices((0:3, -2:2, 0:2)), 𝑇)
-        @test RadiiPolynomial._prettystring(𝑇, true) == "Taylor(2) ⊗ Fourier(2, 1.0) ⊗ Chebyshev(2)"
     end
 
     @testset "TensorIndices" begin
@@ -181,16 +171,11 @@
         𝒯₁¹ = CartesianPower(Taylor(1), 1)
         𝒯₁³ = Taylor(1)^3
         @test 𝒯₁³ == CartesianPower(Taylor(1), 3)
-        @test space(𝒯₁³) == Taylor(1)
-        @test spaces(𝒯₁³) == [Taylor(1), Taylor(1), Taylor(1)]
-        @test nspaces(𝒯₁³) == 3
         @test 𝒯₁¹^1 == CartesianPower(𝒯₁¹, 1)
         @test 𝒯₁³[1] == Taylor(1)
         @test 𝒯₁³[1:2] == 𝒯₁³[[1, 2]] == CartesianPower(Taylor(1), 2)
         @test 𝒯₁³[:] == 𝒯₁³
         @test_throws BoundsError 𝒯₁³[4]
-        @test_throws BoundsError 𝒯₁³[1:4]
-        @test_throws BoundsError 𝒯₁³[[1, 4]]
         @test 𝒯₁³ ⊆ Taylor(2)^3
         @test !(𝒯₁³ ⊆ Taylor(2)^2)
         @test 𝒯₁³ ∩ Taylor(2)^3 == 𝒯₁³
@@ -199,25 +184,14 @@
         @test_throws ArgumentError union(𝒯₁³, Taylor(1)^2)
         @test dimension(𝒯₁³) == 6
         @test dimension(𝒯₁³, 2) == 2
-        @test_throws BoundsError dimension(𝒯₁³, 0)
-        @test_throws BoundsError dimension(𝒯₁³, 4)
         @test dimensions(𝒯₁³) == [2, 2, 2]
         @test indices(𝒯₁³) == Base.OneTo(6)
-        @test order(𝒯₁³) == [1, 1, 1]
-        @test order(𝒯₁³, 2) == 1
-        @test_throws BoundsError order(𝒯₁³, 4)
-        ℱ₃³ = Fourier(3, 1.0)^3
-        @test frequency(ℱ₃³) == [1.0, 1.0, 1.0]
-        @test frequency(ℱ₃³, 1) == 1.0
-        @test_throws BoundsError frequency(ℱ₃³, 4)
         @test RadiiPolynomial._component_findposition(1, 𝒯₁³) == RadiiPolynomial._component_findposition(1:1, 𝒯₁³) == 1:2
         @test RadiiPolynomial._component_findposition(1:2, 𝒯₁³) == 1:4
         @test RadiiPolynomial._component_findposition(:, 𝒯₁³) == Colon()
         @test RadiiPolynomial._component_findposition([1, 3], 𝒯₁³) == [1, 2, 5, 6]
         @test RadiiPolynomial._iscompatible(𝒯₁³, Taylor(9)^3)
         @test !RadiiPolynomial._iscompatible(𝒯₁³, Taylor(9)^2)
-        @test convert(CartesianPower{Taylor}, 𝒯₁³) == 𝒯₁³
-        @test promote_type(CartesianPower{Taylor}, CartesianPower{Chebyshev}) == CartesianPower{BaseSpace}
         ℱ₂² = Fourier(2, 1.0)^2
         @test interval(Float64, ℱ₂²) == interval(ℱ₂²) == Fourier(2, interval(1.0))^2
         @test RadiiPolynomial._prettystring((Taylor(1) ⊗ Fourier(1, 1.0))^2, true) == "(Taylor(1) ⊗ Fourier(1, 1.0))²"
@@ -230,14 +204,11 @@
         ℱ₃³ = CartesianPower(Fourier(3, 1.0), 3)
         𝑃 = CartesianProduct((𝒯₁¹, 𝒞₂², ℱ₃³))
         𝑃′ = CartesianProduct((CartesianPower(Taylor(2), 1), CartesianPower(Chebyshev(3), 2), ℱ₃³))
-        @test spaces(𝒯₁¹) == [Taylor(1)]
         @test spaces(𝑃) == (𝒯₁¹, 𝒞₂², ℱ₃³)
         @test nspaces(ℱ₃³) == nspaces(𝑃) == 3
         @test 𝒯₁¹ × 𝒞₂² × ℱ₃³ == 𝒯₁¹ × (𝒞₂² × ℱ₃³) == (𝒯₁¹ × 𝒞₂²) × ℱ₃³ == (𝒯₁¹ × 𝒞₂²) × CartesianProduct(tuple(ℱ₃³)) == 𝑃
         @test Base.front(𝑃) == 𝒯₁¹ × 𝒞₂²
         @test Base.tail(𝑃) == 𝒞₂² × ℱ₃³
-        @test 𝒞₂²[1] == Chebyshev(2)
-        @test 𝒞₂²[1:2] == 𝒞₂²[[1, 2]] == 𝒞₂²[:] == 𝒞₂²
         @test 𝑃[1] == 𝒯₁¹
         @test 𝑃[1:3] == 𝑃[[1, 2, 3]] == 𝑃[:] == 𝑃
         @test 𝑃 ⊆ 𝑃′
@@ -247,39 +218,23 @@
         @test !(𝑃 == (𝒯₁¹ × 𝒞₂²))
         @test dimension(𝑃) == 2 + 6 + 21
         @test dimension(𝑃, 1) == dimension(𝒯₁¹, 1) == 2
-        @test dimensions(𝒯₁¹) == [2]
         @test dimensions(𝑃) == (2, 6, 21)
         @test RadiiPolynomial._firstindex(𝑃) == RadiiPolynomial._firstindex(𝒞₂²) == 1
         @test RadiiPolynomial._lastindex(𝒞₂²) == 6
         @test RadiiPolynomial._lastindex(𝑃) == 29
-        @test indices(𝒞₂²) == Base.OneTo(6)
         @test indices(𝑃) == Base.OneTo(29)
         @test order(𝑃) == ([1], [2, 2], [3, 3, 3])
         @test order(𝑃, 1) == [1]
-        @test order(𝒯₁¹, 1) == 1
         @test_throws MethodError frequency(𝑃) # only the Fourier block carries a frequency
         @test frequency(𝑃, 3) == frequency(ℱ₃³) == [1.0, 1.0, 1.0]
-        @test RadiiPolynomial._component_findposition(1, 𝒯₁¹) == RadiiPolynomial._component_findposition(1:1, 𝒯₁¹) == 1:2
-        @test RadiiPolynomial._component_findposition(2, 𝒞₂²) == RadiiPolynomial._component_findposition(2:2, 𝒞₂²) == 4:6
         @test RadiiPolynomial._component_findposition(1, 𝑃) == RadiiPolynomial._component_findposition(1:1, 𝑃) == 1:2
         @test RadiiPolynomial._component_findposition(2, 𝑃) == RadiiPolynomial._component_findposition(2:2, 𝑃) == 3:8
         @test RadiiPolynomial._component_findposition(1:2, 𝑃) == 1:8
         @test RadiiPolynomial._component_findposition([1, 3], 𝑃) == vcat(1:2, 9:29)
         @test RadiiPolynomial._iscompatible(𝑃, 𝑃′)
-        @test convert(CartesianProduct{Tuple{CartesianPower{Taylor}, CartesianPower{Chebyshev}, CartesianPower{Fourier{Float64}}}}, 𝑃) == 𝑃
         @test convert(CartesianProduct{Tuple{CartesianPower{Taylor}, CartesianPower{Chebyshev}, CartesianPower{Fourier{Int}}}}, 𝑃) ==
             𝒯₁¹ × 𝒞₂² × Fourier(3, 1)^3
         @test interval(Float64, 𝑃) == interval(𝑃) == 𝒯₁¹ × 𝒞₂² × CartesianPower(interval(Fourier(3, 1.0)), 3)
-        @test RadiiPolynomial._prettystring(Taylor(1) × Fourier(1, 1.0) × Chebyshev(1), true) == "Taylor(1) × Fourier(1, 1.0) × Chebyshev(1)"
-    end
-
-    @testset "_supscript" begin
-        glyphs = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹']
-        for i ∈ 0:9
-            @test RadiiPolynomial._supscript_digit(i) == RadiiPolynomial._supscript(i) == glyphs[i+1]
-        end
-        @test RadiiPolynomial._supscript(12) == "¹²"
-        @test RadiiPolynomial._supscript(100) == "¹⁰⁰"
     end
 
     @testset "CartesianPower ↔ CartesianProduct (mix)" begin

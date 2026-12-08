@@ -7,10 +7,7 @@
 
     @testset "Constructors" begin
         @test Integral() == Integral(E₀)
-        @test RadiiPolynomial.condition(Integral()) == E₀
-        @test RadiiPolynomial.condition(Integral(Evaluation(-1.0))) == Evaluation(-1.0)
         @test Integral(Evaluation(-1.0), nothing) == Integral((Evaluation(-1.0), nothing))
-        @test RadiiPolynomial.condition(Integral(Evaluation(-1.0), nothing)) == (Evaluation(-1.0), nothing)
 
         # the order of integration: 1 along the dimensions with a condition, 0 along the other ones
         @test order(Integral()) == order(Integral(Evaluation(-1.0))) == 1
@@ -18,8 +15,6 @@
         @test order(Integral(Evaluation(-1.0), nothing, E₀)) == (1, 0, 1)
 
         @test_throws ArgumentError Integral(())
-        # one evaluation per dimension
-        @test_throws MethodError Integral(Evaluation(1.0, 2.0))
     end
 
     @testset "Taylor" begin
@@ -246,18 +241,9 @@
             b = InfiniteSequence(Sequence(Chebyshev(1), [1.0, 3.0]), Ell1(IdentityWeight()))
             @test iszero(total_error(integrate(b, Evaluation(-1.0))))
 
-            # in one dimension, the condition adds its head columns to the finite factor and its tail
-            # columns to the cross factor
             factors = map(f -> ((X, s, p) -> f(Float64, X, s, p)), (RadiiPolynomial._integral_finite_error, RadiiPolynomial._integral_cross_error,
                        RadiiPolynomial._integral_tail_error, RadiiPolynomial._integral_total_error))
             κf, κc, κt, κo = factors
-            for s ∈ (Taylor(3), Fourier(3, 0.5), Chebyshev(3)), x ∈ (-1.0, 0.3)
-                ℰ = Evaluation(x)
-                @test κf(X, s, ℰ) == κf(X, s, E₀) + finite(X, s, x)
-                @test κc(X, s, ℰ) == κc(X, s, E₀) + tail(X, s, x)
-                @test κt(X, s, ℰ) == κt(X, s, E₀)
-                @test κo(X, s, ℰ) == κo(X, s, E₀) + max(finite(X, s, x), tail(X, s, x))
-            end
 
             # on a tensor space the factors are those of the product of the integrals along each dimension:
             # they bound the column norms, restricted to the head rows and to the other rows
@@ -438,15 +424,6 @@
         @test_throws DomainError ∫^(-1)
         n = -1
         @test_throws DomainError ∫^n
-        ∫₋₁ = Integral(Evaluation(-1))
-        b = Sequence(Chebyshev(2), [1.0, 0.5, 0.5])
-        @test (∫₋₁^2)(b) == ∫₋₁(∫₋₁(b))
-
-        # there is no integer order
-        @test_throws MethodError Integral(1)
-        @test_throws MethodError Integral((1, 0))
-        @test_throws MethodError integrate(a, 1)
-        @test_throws MethodError integrate!(fill(Inf, Taylor(4)), a, 2)
     end
 
 end

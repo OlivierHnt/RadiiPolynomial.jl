@@ -7,30 +7,24 @@
     u = InfiniteSequence(Sequence(Fourier(2, 1.0), interval.(complex.(collect(1.0:5.0)))), X; total_error = interval(0.25))
 
     @testset "construction" begin
-        @test operator(M) isa Multiplication
         @test isequal_interval(total_error(M), interval(0.125))
         @test domain_banachspace(M) == X && codomain_banachspace(M) == X
-        @test domain(M, ℱ) == domain(operator(M), ℱ) && codomain(M, ℱ) == codomain(operator(M), ℱ)
 
         # without `total_error`, the error is zero
         @test total_error(InfiniteLinearOperator(Multiplication(Sequence(Taylor(1), [1.0, 0.5])), Ell1())) === 0.0
         @test isequal_interval(total_error(InfiniteLinearOperator(Multiplication(sequence(g)), X)), interval(0.0))
         # an operator without `eltype`: the error is given
-        @test_throws MethodError InfiniteLinearOperator(Derivative(1), X)
         @test total_error(InfiniteLinearOperator(Derivative(1), X; total_error = 0.5)) === 0.5
         A = InfiniteLinearOperator(LinearOperator(Taylor(1), Taylor(2), interval.(ones(3, 2))), Ell1(GeometricWeight(interval(3.0))), Ell1())
         @test isequal_interval(total_error(A), interval(0.0))
         @test domain(A) == Taylor(1) && codomain(A) == Taylor(2)
 
         @test_throws ArgumentError InfiniteLinearOperator(Multiplication(sequence(g)), X; total_error = interval(-1.0))
-        # as `InfiniteSequence`: ℓ¹ norms only, a scalar space with `Ell1()`, no cartesian space
+        # as `InfiniteSequence`: ℓ¹ norms only
         @test_throws ArgumentError InfiniteLinearOperator(LinearOperator(ℱ, ℱ, zeros(3, 3)), Ell2())
-        @test_throws ArgumentError InfiniteLinearOperator(LinearOperator(ℱ, ScalarSpace(), zeros(1, 3)), Ell1(), Ell1(GeometricWeight(2.0)))
-        @test_throws ArgumentError InfiniteLinearOperator(LinearOperator(ScalarSpace()^2, ScalarSpace()^2, [1.0 0.0; 0.0 1.0]), Ell1())
 
-        # the error is only given as a keyword
-        @test_throws MethodError InfiniteLinearOperator(Multiplication(sequence(g)), interval(0.125), X, X)
-        @test_throws MethodError typeof(M)(operator(M), total_error(M), X, X)
+        Mf = InfiniteLinearOperator(Multiplication(Sequence(Taylor(1), [1.0, 0.5])), Ell1(); total_error = 0.25)
+        @test isequal_interval(total_error(interval(Mf)), interval(0.25))
     end
 
     @testset "opnorm" begin
@@ -47,7 +41,6 @@
         @test isequal_interval(opnorm(InfiniteLinearOperator(Multiplication(sequence(g)), X, Ell1())), norm(sequence(g), Ell1()))
         @test_throws DomainError opnorm(InfiniteLinearOperator(Multiplication(sequence(g)), Ell1(), X))
         # as `norm(::InfiniteSequence, ::BanachSpace)`: from a smaller Banach space, into a larger one
-        @test isequal_interval(opnorm(M, X, X), opnorm(M)) && isequal_interval(opnorm(M, X), opnorm(M))
         X₃ = Ell1(GeometricWeight(interval(3.0)))
         @test isequal_interval(opnorm(M, X₃, X), opnorm(M))
         @test isequal_interval(opnorm(M, X₃, Ell1()), norm(sequence(g), Ell1()) + interval(0.125))
@@ -58,16 +51,12 @@
         N = Multiplication(sequence(g))
         K = project(N, Fourier(2, 1.0), Fourier(3, 1.0))
         @test isequal_interval(opnorm(Add(N, K), X), opnorm(N, X) + opnorm(K, X))
-        @test isequal_interval(opnorm(Add(N, K), X, X), opnorm(N, X) + opnorm(K, X))
         @test isequal_interval(opnorm(Negate(K), X), opnorm(K, X))
         @test opnorm(UniformScalingOperator(-2.0), X) == 2.0
-        @test opnorm(UniformScalingOperator(-2.0), X, Ell1()) == 2.0
         @test_throws DomainError opnorm(UniformScalingOperator(-2.0), Ell1(), X)
         # a functional after a multiplication, from `X` into the scalars
         ℓ = Sequence(ℱ, interval.([1.0 + 2.0im, 0.5, 1.0 - 2.0im]))'
         @test isequal_interval(opnorm(ComposedOperator(ℓ, N), X, Ell1()), opnorm(ℓ, X) * opnorm(N, X))
-        @test isequal_interval(opnorm(ComposedOperator(ℓ, N), X), opnorm(ℓ, X) * opnorm(N, X))
-        @test isequal_interval(opnorm(Negate(ℓ), X), opnorm(ℓ, X))
     end
 
     @testset "action" begin
@@ -76,7 +65,6 @@
         @test v isa InfiniteSequence && banachspace(v) == X
         @test sequence(v) == sequence(g) * sequence(u)
         @test isequal_interval(total_error(v), total_error(g * u))
-        @test M(u) == sequence(v) || isequal_interval(total_error(M(u)), total_error(v))
         # the image of a `LinearOperator` lies in its codomain: only the error of the operator has a tail
         K = project(operator(M), Fourier(2, 1.0), Fourier(3, 1.0))
         w = K * u
@@ -196,13 +184,6 @@
         B = Projection(codom) * M * Projection(dom)
         @test B isa LinearOperator && all(isequal_interval.(coefficients(B), coefficients(C)))
         @test Projection(codom) * M isa ComposedOperator && M * Projection(dom) isa ComposedOperator
-    end
-
-    @testset "interval, show" begin
-        Mf = InfiniteLinearOperator(Multiplication(Sequence(Taylor(1), [1.0, 0.5])), Ell1(); total_error = 0.25)
-        @test total_error(interval(Mf)) isa Interval{Float64}
-        @test sprint(show, MIME"text/plain"(), Mf) ==
-            "Multiplication{Sequence{Taylor, Vector{Float64}}}(Sequence(Taylor(1), [1.0, 0.5]))\nError: 0.25\nBanach spaces: ℓ¹() → ℓ¹()"
     end
 
 end

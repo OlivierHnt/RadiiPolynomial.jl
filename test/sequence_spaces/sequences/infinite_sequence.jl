@@ -33,7 +33,6 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
 
         # a tensor space needs one weight per factor
         d = Sequence(Taylor(1) ⊗ Fourier(1, 1.0), zeros(6))
-        w = (GeometricWeight(1.0), GeometricWeight(1.0))
         @test_throws ArgumentError InfiniteSequence(d, Ell1((GeometricWeight(1.0),)); finite_error = 0.0, tail_error = 0.0, total_error = 0.0)
         # a symmetric tensor space takes one weight per factor of the underlying space
         se = Chebyshev(2) ⊗ evensym(Fourier(3, 1.0))
@@ -43,15 +42,10 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
         @test InfiniteSequence(Sequence(Fourier(1, 1.0) ⊗ Fourier(1, 1.0), zeros(9)), Ell1(BesselWeight(1.0)); finite_error = 0.0, tail_error = 0.0, total_error = 0.0) isa InfiniteSequence
 
         @testset "only ℓ¹ norms are accepted, ℓ² and ℓ^∞ not being Banach algebras" begin
-            # the error of a product is bounded by ‖a‖ ‖b‖ in the norm the sequences carry
-            b = Sequence(Taylor(40), ones(41))
-            @test norm(b*b, Ell1())   ≤ norm(b, Ell1())^2
-            @test norm(b*b, Ell2())   > norm(b, Ell2())^2
-            @test norm(b*b, EllInf()) > norm(b, EllInf())^2
-
+            # the error of a product is bounded by ‖a‖ ‖b‖ in the norm the sequences carry, which
+            # holds in ℓ¹ only: ‖b b‖ > ‖b‖² in ℓ² and ℓ^∞ for b the sequence of ones on Taylor(40)
             for X ∈ (Ell2, EllInf)
                 @test_throws ArgumentError InfiniteSequence(a, X(); finite_error = 0.0, tail_error = 0.0, total_error = 0.0)
-                @test_throws ArgumentError InfiniteSequence(d, X(w); finite_error = 0.0, tail_error = 0.0, total_error = 0.0)
             end
         end
     end

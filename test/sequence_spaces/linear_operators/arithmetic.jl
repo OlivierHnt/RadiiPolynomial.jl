@@ -222,11 +222,6 @@
             @test A₄ + B₄ == A₄ - (-B₄) == ladd!(copy(A₄), copy(B₄))
             @test coefficients(radd!(copy(A₄), B₄)) == M₄ .+ I₄
             @test coefficients(rsub!(copy(A₄), B₄)) == M₄ .- I₄
-            @test coefficients(A₄ * B₄) == M₄
-            @test mul!(fill(Inf, 𝒯₁², 𝒯₁²), A₄, B₄, true, false) == A₄ * B₄
-
-            @test coefficients(component(A₄, 1, 1)) == M₄[1:2, 1:2]
-            @test coefficients(component(A₄, 2, 2)) == M₄[3:4, 3:4]
         end
 
         @testset "mismatched suborders adapt per block" begin

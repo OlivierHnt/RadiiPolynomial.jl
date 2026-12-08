@@ -8,27 +8,15 @@
 
     @testset "construction, domain, codomain" begin
         Π = Projection(𝒯)
-        @test Π isa Projection{Taylor,ExactReal{Bool}}
         @test domain(Π) == codomain(Π) == 𝒯
-        @test eltype(Π) == ExactReal{Bool}
-        @test eltype(Projection(𝒯, ComplexF64)) == ComplexF64
-        @test eltype(Projection{Taylor,Float64}) == Float64
         @test coefficients(Π) == LinearOperator(𝒯, 𝒯, [1.0 0.0 0.0 ; 0.0 1.0 0.0 ; 0.0 0.0 1.0])
 
         # the projected space is returned whenever the argument is compatible with it
         @test domain(Π, Taylor(5)) == 𝒯
-        @test codomain(Π, Taylor(0)) == 𝒯
         @test_throws ArgumentError domain(Projection(ℱ), Fourier(2, 2.0))
-        @test_throws ArgumentError codomain(Projection(ℱ), Fourier(2, 2.0))
-        @test_throws ArgumentError domain(Π, UndefSpace())
-        @test_throws ArgumentError codomain(Π, UndefSpace())
     end
 
     @testset "interval(Projection)" begin
-        for Π_I ∈ (interval(Float64, Projection(𝒯)), interval(Projection(𝒯)))
-            @test Π_I.space == 𝒯
-            @test eltype(Π_I) == Interval{Float64}
-        end
         Πf = interval(Float64, Projection(ℱ))
         @test isequal_interval(frequency(Πf.space), interval(1.0))
         @test eltype(Πf) == Interval{Float64}

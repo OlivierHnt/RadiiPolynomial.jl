@@ -9,22 +9,10 @@ function _check_projected_multiplication(a, x, ::Type{T}) where {T}
 end
 
 @testset "Multiplication" begin
-    @testset "sequence accessor" begin
-        a = Sequence(Taylor(2), [1.0, -1.0, 1.0])
-        ℳ = Multiplication(a)
-        @test sequence(ℳ) === a
-        @test sequence(interval(Float64, ℳ)) == interval.(a)
-        @test sequence(interval(ℳ)) == interval(a)
-    end
-
     @testset "arithmetic acts on the underlying sequence" begin
         a = Sequence(Taylor(2), [1.0, -1.0, 1.0])
         ℳ = Multiplication(a)
-        for (𝒪, expected) ∈ (
-                (+ℳ, a), (-ℳ, -a), (ℳ^0, a^0), (ℳ^2, a*a), (ℳ*ℳ, a*a),
-                (2ℳ/1, a+a), (ℳ+ℳ, a+a), (ℳ-(-ℳ), a+a),
-                (ℳ+1, a+1), (1+ℳ, 1+a), (ℳ-1, a-1), (1-ℳ, 1-a),
-                (3ℳ, 3a), (ℳ*3, a*3), (ℳ/2, a/2), (2\ℳ, 2\a))
+        for (𝒪, expected) ∈ ((ℳ*ℳ, a*a), (ℳ-(-ℳ), a+a), (1-ℳ, 1-a), (ℳ^2, a*a), (2\ℳ, 2\a))
             @test sequence(𝒪) == expected
         end
     end

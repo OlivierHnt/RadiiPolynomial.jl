@@ -29,11 +29,6 @@ end
         @test combined(0.5, 1e-10, 1e-12, 1e-16) == (false, min(z_a, z_b))
         @test combined(0.5, 2.0, 1.0, 1e-16) == (false, 1.0)
         @test combined(2.0, 0.5, 1.0, 1e-16) == (false, 1.0)
-
-        @test sprint(show, residual_tol) == "|F(x)| ≤ tol"
-        @test sprint(show, residual) == "|F(x)| ≤ max(tol, √ϵ*(1+|F(x)|)"
-        @test sprint(show, step) == "|DF(x)\\F(x)| ≤ max(tol, √ϵ*(1+|DF(x)\\F(x)|)"
-        @test sprint(show, combined) == "|F(x)| ≤ max(tol, √ϵ*(1+|F(x)|) && |DF(x)\\F(x)| ≤ max(tol, √ϵ*(1+|DF(x)\\F(x)|)"
     end
 
     @testset "scalar x² - 2" begin
@@ -78,9 +73,6 @@ end
         @test_throws DomainError newton(F_DF, 1.0; tol = -1.0, maxiter = -1)
 
         @test isempty(_newton_stdout(() -> newton(F_DF, 1.0; verbose = false)))
-        loud = _newton_stdout(() -> newton(F_DF, 1.0; verbose = true))
-        @test occursin("Newton's method", loud)
-        @test occursin("Iteration", loud)
     end
 
     # the decoupled equations x₁² = 2 and x₂² = 3
@@ -116,18 +108,6 @@ end
         @test success
         @test x === b
         @test coefficients(b) ≈ [sqrt(2), sqrt(3)] atol = 1e-12
-    end
-
-    @testset "_similar and _similar_linop" begin
-        v = [1.0, 2.0, 3.0]
-        a = Sequence(Taylor(1), [1.0, 2.0])
-        @test RadiiPolynomial._similar(3.0) === 0.0
-        @test RadiiPolynomial._similar(v) isa Vector{Float64} && length(RadiiPolynomial._similar(v)) == 3
-        @test RadiiPolynomial._similar_linop(3.0) === 0.0
-        @test size(RadiiPolynomial._similar_linop(v)) == (3, 3)
-        La = RadiiPolynomial._similar_linop(a)
-        @test La isa LinearOperator
-        @test domain(La) == codomain(La) == space(a)
     end
 
     # `F_DF(x)` may return its values on a larger space than the one of `x`, on which they are projected

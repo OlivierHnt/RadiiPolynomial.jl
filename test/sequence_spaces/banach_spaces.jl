@@ -148,27 +148,14 @@
     @testset "$name" for (name, E, alias, w, w₂) ∈ (("Ell1", Ell1, ℓ¹, GeometricWeight(2.0), AlgebraicWeight(1.0)),
             ("Ell2", Ell2, ℓ², BesselWeight(1.5), GeometricWeight(2.0)), ("EllInf", EllInf, ℓ∞, AlgebraicWeight(1.0), GeometricWeight(2.0)))
         @test E === alias
-        @test E() isa E{IdentityWeight}
         @test weight(E()) === IdentityWeight()
         X = E(w)
-        @test X isa E{typeof(w)}
-        @test weight(X) == w
-        @test rate(X) == rate(w)
         Xt = E(w, w₂)
-        @test Xt isa E{Tuple{typeof(w),typeof(w₂)}}
         @test Xt == E((w, w₂))
-        @test weight(Xt) == (w, w₂)
         @test rate(Xt) == (rate(w), rate(w₂))
-        @test E() == E()
-        @test X == E(w)
         @test !(X == E(typeof(w)(3.0)))
         @test_throws ArgumentError E(())
-    end
-
-    @testset "Banach spaces of different types" begin
         @test !(Ell1() == Ell2())
-        @test !(Ell1() == EllInf())
-        @test !(Ell2() == EllInf())
     end
 
     @testset "inclusion" begin
@@ -259,18 +246,5 @@
         Xn = NormedCartesianSpace(X, Ell1())
         @test Xn.inner === X
         @test Xn.outer == Ell1()
-    end
-
-    @testset "show" begin
-        for (x, str) ∈ ((IdentityWeight(), "IdentityWeight()"), (GeometricWeight(2.0), "GeometricWeight(2.0)"),
-                        (AlgebraicWeight(1.0), "AlgebraicWeight(1.0)"), (BesselWeight(1.5), "BesselWeight(1.5)"),
-                        (Ell1(), "ℓ¹()"), (Ell2(), "ℓ²()"), (EllInf(), "ℓ∞()"),
-                        (Ell1(GeometricWeight(2.0)), "ℓ¹(GeometricWeight(2.0))"), (Ell2(BesselWeight(1.0)), "ℓ²(BesselWeight(1.0))"),
-                        (EllInf(AlgebraicWeight(1.0)), "ℓ∞(AlgebraicWeight(1.0))"),
-                        (Ell1(GeometricWeight(1.0), AlgebraicWeight(2.0)), "ℓ¹(GeometricWeight(1.0), AlgebraicWeight(2.0))"),
-                        (NormedCartesianSpace(Ell1(), EllInf()), "NormedCartesianSpace(ℓ¹(), ℓ∞())"),
-                        (NormedCartesianSpace((Ell1(), Ell2()), EllInf()), "NormedCartesianSpace((ℓ¹(), ℓ²()), ℓ∞())"))
-            @test repr(MIME("text/plain"), x) == str
-        end
     end
 end

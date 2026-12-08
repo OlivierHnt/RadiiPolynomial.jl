@@ -227,10 +227,16 @@ end
         coeffs = complex.(interval.([0.0, -3.0, 2.0, 0.0, 0.0]))
         @test_throws AnalyticityError InfiniteSequence(Sequence(ℱ, coeffs), ℓ¹ν(1.5))^0.7
 
-        # an input error needs f analytic within 1 + ε of the image
+        # the image is 0.694 away from the cut: an input error needs f analytic within some ρ > ε of it
         near = Sequence(Taylor(2), interval.([0.8, 0.1, 0.01]))
         @test isfinite(sup(total_error(InfiniteSequence(near, ℓ¹ν(1.2))^0.7)))
-        @test_throws AnalyticityError InfiniteSequence(near, ℓ¹ν(1.2); total_error = interval(1e-8))^0.7
+        @test isfinite(sup(total_error(InfiniteSequence(near, ℓ¹ν(1.2); total_error = interval(1e-8))^0.7)))
+        @test_throws AnalyticityError InfiniteSequence(near, ℓ¹ν(1.2); total_error = interval(0.7))^0.7
+
+        # log(1 + 0.02cos(t)): the cut is within 1 of the image
+        lg = Nonlinearity(log, Complex{Interval{Float64}}[], interval(-Inf, 0))
+        r = lg(InfiniteSequence(Sequence(Fourier(1, 1.0), interval.([0.01, 1.0, 0.01])), ℓ¹ν(1.2); total_error = interval(1e-8)))
+        @test 1e-8 ≤ sup(total_error(r)) ≤ 1.1e-8
 
         e = InfiniteSequence(Sequence(ℱ, interval.([0.0, 0.05, 1.0, 0.05, 0.0])), ℓ¹ν(1.2); total_error = interval(1e-8))
         @test isfinite(sup(total_error(exp(e))))

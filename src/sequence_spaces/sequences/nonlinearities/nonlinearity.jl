@@ -48,12 +48,12 @@ function (nl::Nonlinearity)(a::InfiniteSequence; codomain::Union{Nothing,Sequenc
 
     ν = _analyticity_rate(real(eltype(a)), banachspace(a), space(seq_a))
 
-    ρ = _safe_iszero(ε) ? ε : exact(1) + ε # any ρ > ε is valid: the input error is bounded on the disc of radius ρ
+    ρ = _input_error_radius(nl, seq_a, ν, ε)
 
-    _check_branch_cut_poles(nl, seq_a, ν, ρ) ||
+    (ρ !== nothing && _check_branch_cut_poles(nl, seq_a, ν, ρ)) ||
         return throw(AnalyticityError(_safe_iszero(ε) ?
             "the image of the ν = $(ν) contour intersects a branch cut or contains at least one pole: analyticity violated" :
-            "the input error cannot be propagated: the Cauchy estimate needs f analytic on the disc of radius r⋆ = 1 + total_error(a) = $(ρ) around the image of the ν = $(ν) contour, and that disc meets a branch cut or a pole"))
+            "the input error cannot be propagated: the Cauchy estimate needs f analytic on a disc of radius r⋆ > total_error(a) = $(ε) around the image of the ν = $(ν) contour, and no r⋆ = total_error(a) + 2⁻ʲ keeps that disc clear of the branch cut and of the poles"))
 
     T = _image_eltype(nl.f, eltype(a))
     # d holds all the coefficients computed by the grid of a space, and c the ones of this space
@@ -83,6 +83,20 @@ function (nl::Nonlinearity)(a::InfiniteSequence; codomain::Union{Nothing,Sequenc
         finite_error = finite_err + pert,
         tail_error   = tail_err + pert,
         total_error  = total_err)
+end
+
+# radius ρ > ε of the disc on which the input error is bounded. The first ε + 2⁻ʲ within which f is analytic
+# around the image of a is searched in floating point, and halved once more: the bound blows up as the disc
+# nears a singularity. The caller verifies ρ. `nothing` if no j is found before 2⁻ʲ < ε
+function _input_error_radius(nl::Nonlinearity, a::Sequence, ν::Tuple, ε)
+    _safe_iszero(ε) && return ε
+    a_mid, ν_mag, ε_mag = mid.(a), _mag.(ν), _mag(ε)
+    j = 0
+    while ldexp(1.0, -j) ≥ ε_mag
+        _check_branch_cut_poles(nl, a_mid, ν_mag, ε_mag + ldexp(1.0, -j)) && return ε + exact(ldexp(1.0, -j - 1))
+        j += 1
+    end
+    return nothing
 end
 
 # one rate per direction

@@ -116,11 +116,13 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
     @testset "permutedims" begin
         s = Taylor(1) ⊗ Fourier(1, 1.0)
         d = Sequence(s, collect(1.0:6.0))
-        id_ = InfiniteSequence(d, Ell1((GeometricWeight(1.0), GeometricWeight(1.0))); finite_error = 0.0, tail_error = 0.05, total_error = 0.05)
+        id_ = InfiniteSequence(d, Ell1((GeometricWeight(2.0), GeometricWeight(3.0))); finite_error = 0.0, tail_error = 0.05, total_error = 0.05)
         idp = permutedims(id_, [2, 1])
         @test space(idp) == Fourier(1, 1.0) ⊗ Taylor(1)
         @test sequence(idp) == permutedims(d, [2, 1])
-        @test sequence_norm(idp) == sequence_norm(id_)
+        # the weights follow their direction: the norm is unchanged
+        @test banachspace(idp) == Ell1((GeometricWeight(3.0), GeometricWeight(2.0)))
+        @test sequence_norm(idp) == sequence_norm(id_) == norm(sequence(idp), banachspace(idp))
         @test _infseq_errors(idp) == (0.0, 0.05, 0.05)
     end
 

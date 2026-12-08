@@ -141,7 +141,11 @@ for f ∈ (:complex, :real, :imag, :conj, :conj!)
 end
 
 Base.permutedims(a::InfiniteSequence{<:TensorSpace}, σ::AbstractVector{<:Integer}) =
-    _unsafe_infinite_sequence(permutedims(sequence(a), σ), sequence_norm(a), finite_error(a), tail_error(a), total_error(a), a.full_norm, banachspace(a))
+    _unsafe_infinite_sequence(permutedims(sequence(a), σ), sequence_norm(a), finite_error(a), tail_error(a), total_error(a), a.full_norm, _permute_weights(banachspace(a), σ))
+
+# a weight per direction follows its direction
+_permute_weights(X::BanachSpace, _) = X
+_permute_weights(X::Ell1{<:Tuple{Vararg{Weight}}}, σ) = Ell1(weight(X)[σ])
 
 # show
 

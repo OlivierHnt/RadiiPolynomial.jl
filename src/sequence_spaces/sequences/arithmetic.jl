@@ -383,7 +383,7 @@ function lsub!(b::Number, a::Sequence{<:SequenceSpace})
     return a
 end
 rsub!(a::InfiniteSequence{<:SequenceSpace}, b::Number) = _infinite_sequence(rsub!(sequence(a), b), finite_error(a), tail_error(a), total_error(a), banachspace(a))
-rsub!(b::Number, a::InfiniteSequence{<:SequenceSpace}) = _infinite_sequence(lsub!(b, sequence(a)), finite_error(a), tail_error(a), total_error(a), banachspace(a))
+lsub!(b::Number, a::InfiniteSequence{<:SequenceSpace}) = _infinite_sequence(lsub!(b, sequence(a)), finite_error(a), tail_error(a), total_error(a), banachspace(a))
 
 function _radd!(a::Sequence{<:SequenceSpace}, b::Number)
     space_a = space(a)

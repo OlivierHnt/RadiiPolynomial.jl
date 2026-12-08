@@ -187,7 +187,12 @@
         # nothing else
         @test !(Ell1(GeometricWeight(2.0)) ⊂ Ell1(AlgebraicWeight(1.0))) && !(Ell1(AlgebraicWeight(1.0)) ⊂ Ell1(GeometricWeight(2.0)))
         @test !(Ell1() ⊂ Ell2()) && !(Ell2(BesselWeight(1.0)) ⊂ Ell2(GeometricWeight(2.0)))
-        @test !(NormedCartesianSpace(Ell1(), EllInf()) ⊂ NormedCartesianSpace(Ell1(), EllInf()))
+        # block by block, under the same outer norm
+        X, Xt = NormedCartesianSpace(Ell1(), EllInf()), NormedCartesianSpace((Ell1(GeometricWeight(2.0)), Ell2()), EllInf())
+        @test X ⊂ X && Xt ⊂ Xt && X == NormedCartesianSpace(Ell1(), EllInf())
+        @test NormedCartesianSpace(Ell1(GeometricWeight(2.0)), EllInf()) ⊂ X && !(X ⊂ NormedCartesianSpace(Ell1(GeometricWeight(2.0)), EllInf()))
+        @test Xt ⊂ NormedCartesianSpace((Ell1(), Ell2()), EllInf()) && !(Xt ⊂ NormedCartesianSpace((Ell1(), Ell1()), EllInf()))
+        @test !(X ⊂ NormedCartesianSpace(Ell1(), Ell1())) && !(X == NormedCartesianSpace(Ell1(), Ell1())) && !(X ⊂ Xt)
     end
 
     @testset "union, intersect" begin

@@ -180,6 +180,10 @@
         @test a + 5.0 == 5.0 + a == radd!(copy(a), 5.0) == ladd!(5.0, copy(a)) == Sequence(Taylor(2), [6.0, 2.0, 3.0])
         @test a - 5.0 == rsub!(copy(a), 5.0) == Sequence(Taylor(2), [-4.0, 2.0, 3.0])
         @test 5.0 - a == lsub!(5.0, copy(a)) == Sequence(Taylor(2), [4.0, -2.0, -3.0])
+        # the errors of an InfiniteSequence are kept
+        ia = InfiniteSequence(a, Ell1(); finite_error = 0.0, tail_error = 0.1, total_error = 0.1)
+        @test sequence(rsub!(copy(ia), 5.0)) == Sequence(Taylor(2), [-4.0, 2.0, 3.0]) && total_error(rsub!(copy(ia), 5.0)) == 0.1
+        @test sequence(lsub!(5.0, copy(ia))) == Sequence(Taylor(2), [4.0, -2.0, -3.0]) && total_error(lsub!(5.0, copy(ia))) == 0.1
 
         @test Sequence(Fourier(1, 1.0), [1.0, 2.0, 3.0]) + 5.0 == Sequence(Fourier(1, 1.0), [1.0, 7.0, 3.0])
         s = Taylor(1) ⊗ Fourier(1, 1.0)

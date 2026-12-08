@@ -595,6 +595,13 @@ struct NormedCartesianSpace{T<:Union{BanachSpace,Tuple{Vararg{BanachSpace}}},S<:
     outer :: S
 end
 
+Base.:(==)(X₁::NormedCartesianSpace, X₂::NormedCartesianSpace) = (X₁.inner == X₂.inner) & (X₁.outer == X₂.outer)
+# the inner spaces are included block by block, under the same outer norm
+_issubspace(X₁::NormedCartesianSpace, X₂::NormedCartesianSpace) = _issubspace_inner(X₁.inner, X₂.inner) & (X₁.outer == X₂.outer)
+_issubspace_inner(X₁::BanachSpace, X₂::BanachSpace) = _issubspace(X₁, X₂)
+_issubspace_inner(X₁::NTuple{N,BanachSpace}, X₂::NTuple{N,BanachSpace}) where {N} = mapreduce(_issubspace, &, X₁, X₂)
+_issubspace_inner(_, _) = false
+
 # show
 
 Base.show(io::IO, ::MIME"text/plain", X::BanachSpace) = print(io, _prettystring(X))

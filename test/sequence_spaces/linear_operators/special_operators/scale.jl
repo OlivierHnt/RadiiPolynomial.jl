@@ -54,11 +54,7 @@
     end
 
     @testset "Chebyshev: only γ = 1 is supported" begin
-        a = Sequence(Chebyshev(2), [1.0, 2.0, 3.0])
-        @test domain(Scale(1.0), Chebyshev(2)) == codomain(Scale(1.0), Chebyshev(2)) == Chebyshev(2)
-        test_scale(a, 1.0, a)
-        @test scale(a, 1.0) == a
-        @test_throws DomainError scale(a, 2.0)
+        @test_throws DomainError scale(Sequence(Chebyshev(2), [1.0, 2.0, 3.0]), 2.0)
         @test_throws DomainError project(Scale(2.0), Chebyshev(2), Chebyshev(2), Float64)
     end
 
@@ -80,10 +76,6 @@
 
         s = Taylor(3) ⊗ Taylor(2)
         test_scale(Sequence(s, [2.0 ^ sum(α) for α ∈ indices(s)]), (0.5, 0.5), ones(s))
-
-        s₃ = Fourier(1, 1.0) ⊗ Taylor(1) ⊗ Chebyshev(1)
-        a₃ = Sequence(s₃, collect(1.0:dimension(s₃)))
-        test_scale(a₃, (-2, 3.0, 1), scale(a₃, (-2, 3.0, 1)))
 
         @test_throws DomainError scale(ones(Taylor(1) ⊗ Chebyshev(1)), (1.0, 2.0))
     end

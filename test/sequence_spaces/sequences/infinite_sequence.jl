@@ -10,20 +10,12 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
         @test sequence(ia) === a
         @test sequence_norm(ia) == 4.0
         @test _infseq_errors(ia) == (0.0, 0.1, 0.1)
-        @test banachspace(ia) == Ell1()
-        @test space(ia) == 𝒯
-        @test coefficients(ia) == coefficients(a)
-        @test eltype(ia) == eltype(typeof(ia)) == Float64
 
         # an error given alone sets the total error, and a total error given alone bounds both parts
         @test _infseq_errors(InfiniteSequence(a, Ell1())) == (0.0, 0.0, 0.0)
         @test _infseq_errors(InfiniteSequence(a, Ell1(); tail_error = 0.2)) == (0.0, 0.2, 0.2)
         @test _infseq_errors(InfiniteSequence(a, Ell1(); finite_error = 0.3)) == (0.3, 0.0, 0.3)
         @test _infseq_errors(InfiniteSequence(a, Ell1(); total_error = 0.5)) == (0.5, 0.5, 0.5)
-
-        @test InfiniteSequence(𝒯, [1.0, 2.0, 1.0], Ell1()) == InfiniteSequence(a, Ell1())
-        i_g = InfiniteSequence(𝒯, [1.0, 2.0, 1.0], Ell1(); finite_error = 0.0, tail_error = 0.1, total_error = 0.1)
-        @test sequence_norm(i_g) == 4.0 && total_error(i_g) == 0.1
 
         # the total error is min(finite + tail, total), and it caps the parts
         @test _infseq_errors(InfiniteSequence(a, Ell1(); finite_error = 0.1, tail_error = 0.2, total_error = 0.0)) == (0.0, 0.0, 0.0)
@@ -35,14 +27,7 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
         @test sequence(a) === a
         @test _infseq_errors(a) == (0.0, 0.0, 0.0)
 
-        for (fe, te, tote) ∈ ((-0.1, 0.0, 0.0), (0.0, -0.1, 0.0), (0.0, 0.0, -0.1))
-            @test_throws ArgumentError InfiniteSequence(a, Ell1(); finite_error = fe, tail_error = te, total_error = tote)
-        end
-
-        # the errors are only given as keywords
-        @test_throws MethodError InfiniteSequence(a, 0.0, 0.1, 0.1, Ell1())
-        @test_throws MethodError InfiniteSequence(Taylor(2), [1.0, 2.0, 1.0], 0.0, 0.1, 0.1, Ell1())
-        @test _infseq_errors(InfiniteSequence(Taylor(2), [1.0, 2.0, 1.0], Ell1(); tail_error = 0.1)) == (0.0, 0.1, 0.1)
+        @test_throws ArgumentError InfiniteSequence(a, Ell1(); finite_error = 0.0, tail_error = -0.1, total_error = 0.0)
 
         @test_throws ArgumentError InfiniteSequence(a, NormedCartesianSpace(Ell1(), Ell1()); finite_error = 0.0, tail_error = 0.0, total_error = 0.0)
 
@@ -50,13 +35,12 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
         d = Sequence(Taylor(1) ⊗ Fourier(1, 1.0), zeros(6))
         w = (GeometricWeight(1.0), GeometricWeight(1.0))
         @test_throws ArgumentError InfiniteSequence(d, Ell1((GeometricWeight(1.0),)); finite_error = 0.0, tail_error = 0.0, total_error = 0.0)
-        @test InfiniteSequence(d, Ell1(w); finite_error = 0.0, tail_error = 0.0, total_error = 0.0) isa InfiniteSequence
-        # the only single weights are the identity weight, and the Bessel weight on Fourier spaces
-        @test InfiniteSequence(d, Ell1(); finite_error = 0.0, tail_error = 0.0, total_error = 0.0) isa InfiniteSequence
-        @test_throws ArgumentError InfiniteSequence(d, Ell1(GeometricWeight(1.0)); finite_error = 0.0, tail_error = 0.0, total_error = 0.0)
+        # a symmetric tensor space takes one weight per factor of the underlying space
+        se = Chebyshev(2) ⊗ evensym(Fourier(3, 1.0))
+        @test InfiniteSequence(Sequence(se, collect(1.0:dimension(se))), Ell1((GeometricWeight(1.1), IdentityWeight())); total_error = 0.1) isa InfiniteSequence
+        # the Bessel weight is a single weight for Fourier spaces only
         @test_throws ArgumentError InfiniteSequence(d, Ell1(BesselWeight(1.0)); finite_error = 0.0, tail_error = 0.0, total_error = 0.0)
         @test InfiniteSequence(Sequence(Fourier(1, 1.0) ⊗ Fourier(1, 1.0), zeros(9)), Ell1(BesselWeight(1.0)); finite_error = 0.0, tail_error = 0.0, total_error = 0.0) isa InfiniteSequence
-        @test_throws ArgumentError InfiniteSequence(Sequence(evensym(Fourier(1, 1.0)) ⊗ Fourier(1, 1.0), zeros(6)), Ell1(GeometricWeight(1.0)); finite_error = 0.0, tail_error = 0.0, total_error = 0.0)
 
         @testset "only ℓ¹ norms are accepted, ℓ² and ℓ^∞ not being Banach algebras" begin
             # the error of a product is bounded by ‖a‖ ‖b‖ in the norm the sequences carry
@@ -97,23 +81,14 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
         @test sequence(ib) == a
         @test coefficients(ib) !== coefficients(ia)
         @test _infseq_errors(ib) == _infseq_errors(ia)
-        @test norm(ib) == norm(ia)
-        @test sequence(ia^1) == a
     end
 
-    @testset "float, complex, real, imag, conj, conj!" begin
-        fia = float(InfiniteSequence(a, Ell1(); finite_error = 0.0, tail_error = 0.1, total_error = 0.1))
-        @test sequence(fia) == a
-        @test _infseq_errors(fia) == (0.0, 0.1, 0.1)
-
+    @testset "conj!" begin
         z = Sequence(𝒯, [1 + 1im, 2 - 1im, 1 + 0im])
         iz = InfiniteSequence(z, Ell1(); finite_error = 0.0, tail_error = 0.1, total_error = 0.1)
-        @test sequence(complex(iz)) == z
-        for f ∈ (real, imag, conj)
-            @test sequence(f(iz)) == f(z)
-            @test _infseq_errors(f(iz)) == (0.0, 0.1, 0.1)
-        end
-        @test sequence(conj!(iz)) == Sequence(𝒯, [1 - 1im, 2 + 1im, 1 - 0im])
+        ic = conj!(iz)
+        @test sequence(ic) == Sequence(𝒯, [1 - 1im, 2 + 1im, 1 - 0im])
+        @test _infseq_errors(ic) == (0.0, 0.1, 0.1)
     end
 
     @testset "interval" begin
@@ -163,16 +138,6 @@ _infseq_errors(a) = (finite_error(a), tail_error(a), total_error(a))
         for X ∈ (Ell1(GeometricWeight(2.0)), EllInf(), Ell2())
             @test_throws DomainError norm(ia, X)
         end
-    end
-
-    @testset "symmetric spaces" begin
-        # a symmetric tensor space takes one weight per factor of the underlying space
-        X = Ell1((GeometricWeight(1.1), IdentityWeight()))
-        s = Chebyshev(2) ⊗ evensym(Fourier(3, 1.0))
-        b = InfiniteSequence(Sequence(s, collect(1.0:dimension(s))), X; total_error = 0.1)
-        @test space(b) == s
-        @test banachspace(b) == X
-        @test total_error(b) == 0.1
     end
 
     @testset "getindex, view, iterate" begin

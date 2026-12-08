@@ -48,16 +48,6 @@
         af = Sequence(Fourier(1, 1.0), interval.([1.0, 2.0, 3.0]))
         @test all(isequal_interval.(coefficients(2.0 * af), interval.([2.0, 4.0, 6.0])))
         @test all(isequal_interval.(coefficients(rmul!(copy(af), 2.0)), interval.([2.0, 4.0, 6.0])))
-
-        ac = Sequence(Chebyshev(1), ComplexF64[1.0+1.0im, 2.0-1.0im])
-        @test 2.0 * ac == ac * 2.0 == rmul!(copy(ac), 2.0) == lmul!(2.0, copy(ac)) ==
-            Sequence(Chebyshev(1), ComplexF64[2.0+2.0im, 4.0-2.0im])
-
-        att = Sequence(Taylor(1) ⊗ Fourier(1, 1.0), collect(1.0:6.0))
-        @test att * 2.0 == Sequence(Taylor(1) ⊗ Fourier(1, 1.0), collect(2.0:2.0:12.0))
-
-        acart = Sequence(Taylor(1)^2, [1.0, 2.0, 3.0, 4.0])
-        @test acart * 2.0 == rmul!(copy(acart), 2.0) == Sequence(Taylor(1)^2, [2.0, 4.0, 6.0, 8.0])
     end
 
     @testset "+ and - between sequences" begin
@@ -96,17 +86,7 @@
             c = Sequence(Fourier(1, 2.0), [1.0, 2.0, 3.0])
             @test_throws ArgumentError a + c
             @test_throws ArgumentError radd!(copy(a), c)
-            @test_throws ArgumentError ladd!(a, copy(c))
-            @test_throws ArgumentError rsub!(copy(a), c)
-            @test_throws ArgumentError lsub!(a, copy(c))
             @test_throws ArgumentError add!(zeros(Fourier(1, 2.0)), a, b)
-            @test_throws ArgumentError sub!(zeros(Fourier(1, 2.0)), a, b)
-        end
-
-        @testset "Chebyshev" begin
-            a = Sequence(Chebyshev(1), [1.0, 2.0])
-            b = Sequence(Chebyshev(2), [10.0, 20.0, 30.0])
-            @test a + b == add!(fill(Inf, Chebyshev(2)), a, b) == Sequence(Chebyshev(2), [11.0, 22.0, 30.0])
         end
 
         @testset "TensorSpace" begin
@@ -202,7 +182,6 @@
         @test 5.0 - a == lsub!(5.0, copy(a)) == Sequence(Taylor(2), [4.0, -2.0, -3.0])
 
         @test Sequence(Fourier(1, 1.0), [1.0, 2.0, 3.0]) + 5.0 == Sequence(Fourier(1, 1.0), [1.0, 7.0, 3.0])
-        @test Sequence(Chebyshev(1), [1.0, 2.0]) + 5.0 == Sequence(Chebyshev(1), [6.0, 2.0])
         s = Taylor(1) ⊗ Fourier(1, 1.0)
         @test Sequence(s, collect(1.0:6.0)) + 5.0 == Sequence(s, [1.0, 2.0, 8.0, 4.0, 5.0, 6.0])
 

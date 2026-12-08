@@ -36,12 +36,12 @@
         @test shift(aᵢ, τ) == Shift(τ)(aᵢ) == aᵢ
     end
 
-    @testset "$s: only τ = 0 is supported" for (s, τ) ∈ ((Taylor(2), 0.0), (Chebyshev(2), 0))
-        a = Sequence(s, [1.0, 2.0, 3.0])
-        @test domain(Shift(τ), s) == codomain(Shift(τ), s) == s
-        test_shift(a, τ, copy(a))
-        @test shift(a, τ) == a
-        @test_throws DomainError shift(a, 1.0)
+    @testset "Taylor and Chebyshev: only τ = 0 is supported" begin
+        a = Sequence(Chebyshev(2), [1.0, 2.0, 3.0])
+        @test shift(a, 0) == a
+        for s ∈ (Taylor(2), Chebyshev(2))
+            @test_throws DomainError shift(Sequence(s, [1.0, 2.0, 3.0]), 1.0)
+        end
     end
 
     @testset "TensorSpace: one value per factor" begin

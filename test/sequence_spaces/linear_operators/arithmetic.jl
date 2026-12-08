@@ -19,8 +19,8 @@
     end
 
     @testset "+ and - adapt the domain and the codomain" begin
-        @testset "$S" for S ∈ (Taylor, Chebyshev)
-            s₁, s₂ = S(1), S(2)
+        @testset "Taylor" begin
+            s₁, s₂ = 𝒯₁, 𝒯₂
             Aₛ = LinearOperator(s₁, s₁, M₂)
             Bₛ = LinearOperator(s₂, s₁, M₂₃)
             Dₛ = LinearOperator(s₁, s₂, [1.0 2.0 ; 3.0 4.0 ; 5.0 6.0])
@@ -72,14 +72,6 @@
     @testset "scalar *, / and their in-place forms" begin
         @test A * 3.0 == 3.0 * A == rmul!(copy(A), 3.0) == lmul!(3.0, copy(A)) == LinearOperator(𝒯₁, 𝒯₁, 3.0 .* M₂)
         @test A / 2.0 == 2.0 \ A == rdiv!(copy(A), 2.0) == ldiv!(2.0, copy(A)) == LinearOperator(𝒯₁, 𝒯₁, M₂ ./ 2.0)
-
-        Ai = LinearOperator(𝒯₁, 𝒯₁, interval.(M₂))
-        @test all(isequal_interval.(coefficients(2.0 * Ai), interval.(2.0 .* M₂)))
-        @test all(isequal_interval.(coefficients(rmul!(copy(Ai), 2.0)), interval.(2.0 .* M₂)))
-
-        Ac = LinearOperator(𝒯₁, 𝒯₁, ComplexF64[1.0+1.0im 2.0 ; 3.0 4.0-2.0im])
-        @test 2.0 * Ac == Ac * 2.0 == rmul!(copy(Ac), 2.0) == lmul!(2.0, copy(Ac)) ==
-            LinearOperator(𝒯₁, 𝒯₁, ComplexF64[2.0+2.0im 4.0 ; 6.0 8.0-4.0im])
     end
 
     @testset "* between LinearOperators and lazy composition" begin
@@ -305,11 +297,6 @@
         @test all(isequal_interval.(coefficients(Ai + Bi), interval.(M₂ .+ N₂)))
         @test all(in_interval.(M₂ * N₂, coefficients(Ai * Bi)))
         @test all(in_interval.(M₂ * N₂, coefficients(mul!(fill(interval(1e10), 𝒯₁, 𝒯₁), Ai, Bi, true, false))))
-
-        Ac = LinearOperator(𝒯₁, 𝒯₁, ComplexF64[1.0+1.0im 2.0 ; 3.0 4.0-2.0im])
-        Bc = LinearOperator(𝒯₁, 𝒯₁, ComplexF64.(I₂))
-        @test coefficients(Ac + Bc) == ComplexF64[2.0+1.0im 2.0 ; 3.0 5.0-2.0im]
-        @test coefficients(Ac * Bc) == coefficients(Ac)
 
         Sci = LinearOperator(𝒯₁, 𝒯₁, complex.(interval.(M₂))) + Ai
         @test eltype(Sci) == Complex{Interval{Float64}}

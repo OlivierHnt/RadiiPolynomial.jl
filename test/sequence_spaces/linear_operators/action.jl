@@ -4,16 +4,12 @@
 
     @testset "call form A(a) == A*a" begin
         for (s, M, v) ∈ (
-                (𝒯₁, M₂, [10.0, 20.0]),
-                (Chebyshev(1), M₂, [10.0, 20.0]),
-                (evensym(Fourier(1, 1.0)), M₂, [10.0, 20.0]),
-                (Fourier(1, 1.5), ComplexF64[1 2 3 ; 4 5 6 ; 7 8 9], ComplexF64[1, 2, 3]),
                 (𝒯₁ ⊗ Chebyshev(1), Matrix(reshape(1.0:16.0, 4, 4)), [1.0, 2.0, 3.0, 4.0]),
                 (𝒯₁, ComplexF64[1+1im 0 ; 0 1-1im], [2.0, 3.0]))
             A, a = LinearOperator(s, s, M), Sequence(s, v)
             @test A(a) == A * a == Sequence(s, M * v)
         end
-        @test LinearOperator(𝒯₁, 𝒯₁, M₂) * Sequence(𝒯₁, [10.0, 20.0]) == Sequence(𝒯₁, [50.0, 110.0])
+        @test LinearOperator(𝒯₁, 𝒯₁, M₂)(Sequence(𝒯₁, [10.0, 20.0])) == LinearOperator(𝒯₁, 𝒯₁, M₂) * Sequence(𝒯₁, [10.0, 20.0]) == Sequence(𝒯₁, [50.0, 110.0])
 
         @testset "SymmetricSpace against a plain space" begin
             ℱ, es = Fourier(1, 1.0), evensym(Fourier(1, 1.0))

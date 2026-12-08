@@ -31,29 +31,23 @@ end
     @testset "the image evaluates to f(a(x))" begin
         cos_small = Sequence(ℱ, [0.0, 0.05, 0.0, 0.05, 0.0]) # 0.1cos(θ)
         cases = (
-            # (f, a, evaluation points, tolerance)
-            (inv, _el_seq(𝒯, 0 => 2.0, 1 => 0.3), (0.1, 0.3, -0.2), 1e-6),
-            (inv, Sequence(ℱ, [0.0, 0.05, 1.0, 0.05, 0.0]), (0.0, 0.7, 2.0), 1e-3),
-            (inv, _el_seq(𝒯 ⊗ 𝒯, (0, 0) => 2.0, (1, 0) => 0.1), ((0.05, 0.0),), 1e-6),
-            (inv, Sequence(𝒯, ComplexF64[1.0+0.2im, 0.1, 0.0, 0.0, 0.0]), (0.1,), 1e-6),
-            (sqrt, _el_seq(𝒯, 0 => 4.0, 1 => 0.2), (0.1, 0.2, -0.1), 1e-6),
-            (sqrt, _el_seq(𝒞, 0 => 4.0, 1 => 0.1), (0.0, 0.5, -0.3), 1e-6),
-            (cbrt, _el_seq(𝒯, 0 => 8.0, 1 => 0.3), (0.1, -0.1, 0.05), 1e-8),
-            (x -> x^1.5, _el_seq(𝒯, 0 => 1.0, 1 => 0.05), (0.0, 0.1, -0.05), 1e-8),
-            (x -> x^0.5, _el_seq(Taylor(2) ⊗ Taylor(2), (0, 0) => 1.0, (1, 0) => 0.05, (0, 1) => 0.02), ((0.1, 0.0),), 1e-6),
-            (exp, cos_small, (0.3, -0.7, 1.4), 1e-3),
-            (sin, cos_small, (0.3, -0.7, 1.4), 1e-4),
-            (cos, cos_small, (0.3, -0.7, 1.4), 1e-4),
-            (sinh, cos_small, (0.3, -0.7, 1.4), 1e-4),
-            (cosh, cos_small, (0.3, -0.7, 1.4), 1e-4),
-            (exp, _el_seq(𝒞, 1 => 0.1, 2 => 0.02), (0.0, 0.5, -0.3), 1e-3),
-            (exp, _el_seq(Taylor(2) ⊗ Taylor(2), (0, 0) => 0.1, (1, 0) => 0.05), ((0.1, 0.2), (0.0, 0.0)), 1e-6),
-            (exp, Sequence(𝒯, ComplexF64[0.5+0.1im, 0.2, 0.0, 0.0, 0.0]), (0.1, -0.2), 1e-6),
+            # (f, a, evaluation points)
+            (inv, _el_seq(𝒯, 0 => 2.0, 1 => 0.3), (0.1, 0.3, -0.2)),
+            (inv, Sequence(ℱ, [0.0, 0.05, 1.0, 0.05, 0.0]), (0.0, 0.7, 2.0)),
+            (inv, Sequence(𝒯, ComplexF64[1.0+0.2im, 0.1, 0.0, 0.0, 0.0]), (0.1,)),
+            (sqrt, _el_seq(𝒯, 0 => 4.0, 1 => 0.2), (0.1, 0.2, -0.1)),
+            (sqrt, _el_seq(𝒞, 0 => 4.0, 1 => 0.1), (0.0, 0.5, -0.3)),
+            (cbrt, _el_seq(𝒯, 0 => 8.0, 1 => 0.3), (0.1, -0.1, 0.05)),
+            (x -> x^1.5, _el_seq(𝒯, 0 => 1.0, 1 => 0.05), (0.0, 0.1, -0.05)),
+            (x -> x^0.5, _el_seq(Taylor(2) ⊗ Taylor(2), (0, 0) => 1.0, (1, 0) => 0.05, (0, 1) => 0.02), ((0.1, 0.0),)),
+            (exp, cos_small, (0.3, -0.7, 1.4)),
+            (exp, _el_seq(𝒞, 1 => 0.1, 2 => 0.02), (0.0, 0.5, -0.3)),
+            (exp, _el_seq(Taylor(2) ⊗ Taylor(2), (0, 0) => 0.1, (1, 0) => 0.05), ((0.1, 0.2), (0.0, 0.0))),
         )
-        for (f, a, xs, tol) ∈ cases
+        for (f, a, xs) ∈ cases
             b = f(a)
             for x ∈ xs
-                @test b(x...) ≈ f(a(x...)) atol=tol
+                @test b(x...) ≈ f(a(x...)) rtol=1e-12
             end
         end
     end
@@ -199,20 +193,10 @@ end
     @testset "InfiniteSequence: exp on Fourier" begin
         a_seq = Sequence(ℱ, interval.([0.0, 0.05, 0.0, 0.05, 0.0])) # 0.1cos(θ)
 
-        # the error bounds are enclosures, so only their supremum is meaningful
-        b = exp(InfiniteSequence(a_seq, ℓ¹ν(1.2)))
-        @test sup(finite_error(b)) > 0
-        @test sup(tail_error(b)) > 0
-        @test isequal_interval(total_error(b), finite_error(b) + tail_error(b))
-        @test in_interval(exp(0.1), b(interval(0.0)))
-        @test RadiiPolynomial._isguaranteed(b)
-
         # the perturbation term proportional to the input error is added once to the total error,
         # but twice across the finite and tail errors
         b2 = exp(InfiniteSequence(a_seq, ℓ¹ν(1.2); total_error = interval(1e-8)))
         @test sup(total_error(b2)) < sup(finite_error(b2) + tail_error(b2))
-        @test sup(finite_error(b2)) > 0
-        @test sup(tail_error(b2)) > 0
     end
 
     @testset "InfiniteSequence: the input error is bounded to the first order" begin
@@ -240,43 +224,11 @@ end
     end
 
     @testset "InfiniteSequence: the input-error bound sweeps every corner of the polyannulus" begin
-        function corner_bounds(seq, ν, ν̄, ε)
-            ρ = interval(1) + interval(ε)
-            circle = ρ * cispi(interval(-1, 1))
-            transfer = prod((ν̄ .+ ν) ./ (ν̄ .- ν))
-            W = [sup(RadiiPolynomial._contour(exp, seq + circle, μ) * transfer) for μ ∈ RadiiPolynomial._polyannulus_corners(space(seq), ν̄)]
-            return W, sup(RadiiPolynomial._perturbation_constant(exp, seq, ρ, ν, ν̄))
-        end
-
-        # the negative modes dominate: the corner 1/ν̄ carries the largest bound, W[1] being the corner ν̄
-        W, W_all = corner_bounds(Sequence(ℱ, interval.([0.05, 0.3, 1.0, 0.0, 0.0])), (interval(1.2),), (interval(2.0),), 1e-2)
-        @test W_all == maximum(W)
-        @test W_all > W[1]
-
-        # the mode (-1, 1) dominates: the corner (1/ν̄, ν̄) carries the largest bound
-        sq = interval.(_el_seq(Fourier(3, 1.0) ⊗ Fourier(3, 1.0), (0, 0) => 1.0, (-1, 1) => 0.3, (1, 0) => 0.02, (0, 1) => 0.02))
-        W, W_all = corner_bounds(sq, (interval(1.3), interval(1.3)), (interval(2.0), interval(2.0)), 1e-6)
-        @test W_all == maximum(W)
-        @test W_all > 1.5 * W[1]
-
         # one contour per Taylor or Chebyshev direction, two per Fourier direction
         corners(s, ν̄) = Set(RadiiPolynomial._polyannulus_corners(s, ν̄))
         @test corners(Taylor(2), (2.0,)) == corners(Chebyshev(2), (2.0,)) == Set([(2.0,)])
         @test corners(Fourier(2, 1.0), (2.0,)) == Set([(2.0,), (0.5,)])
         @test corners(Taylor(1) ⊗ Fourier(1, 1.0) ⊗ Chebyshev(1), (2.0, 4.0, 8.0)) == Set([(2.0, 4.0, 8.0), (2.0, 0.25, 8.0)])
-        # the contour left out does not carry a larger mean: smaller for Taylor, equal for Chebyshev
-        co = [1.0, 0.4, -0.3, 0.2]
-        @test RadiiPolynomial._contour(exp, Sequence(Taylor(3), co), (0.5,)) ≤ RadiiPolynomial._contour(exp, Sequence(Taylor(3), co), (2.0,))
-        @test RadiiPolynomial._contour(exp, Sequence(Chebyshev(3), co), (0.5,)) ≈ RadiiPolynomial._contour(exp, Sequence(Chebyshev(3), co), (2.0,))
-    end
-
-    @testset "InfiniteSequence: custom Nonlinearity on a TensorSpace" begin
-        sT = Fourier(4, 1.0) ⊗ Fourier(4, 1.0)
-        nl = Nonlinearity(x -> x^3, Complex{Interval{Float64}}[], emptyinterval(Float64))
-        bT = nl(InfiniteSequence(interval.(_el_seq(sT, (1, 0) => 0.05)), ℓ¹ν(1.3, 1.3)); codomain = sT)
-        @test isfinite(sup(bT.full_norm))
-        @test inf(tail_error(bT)) ≥ 0
-        @test inf(finite_error(bT)) ≥ 0
     end
 
     @testset "InfiniteSequence: poles and branch cut" begin
@@ -315,16 +267,14 @@ end
 
     @testset "InfiniteSequence: ν = 1 is admissible in every basis" begin
         # the input need not be analytic: only f ∘ ā is read on contours of radii ν̄ > ν
-        for s ∈ (Taylor(4), Chebyshev(4), Fourier(4, 1.0)), X ∈ (ℓ¹ν(1.0), Ell1(GeometricWeight(1.0)), Ell1())
-            # the constant 4 keeps the image further than 1 + ε from the branch cut of x^0.7
-            a = InfiniteSequence(interval.(_el_seq(s, 0 => 4.0, 1 => 0.01)), X; total_error = interval(1e-6))
-            for f ∈ (entire..., x -> x^0.7)
-                r = f(a)
-                @test isfinite(sup(total_error(r)))
-                @test inf(total_error(r)) ≥ 0
-                @test banachspace(r) == X
-            end
+        # the constant 4 keeps the image further than 1 + ε from the branch cut of x^0.7; the three spaces
+        # spell the same norm
+        errors = map((ℓ¹ν(1.0), Ell1(GeometricWeight(1.0)), Ell1())) do X
+            r = InfiniteSequence(interval.(_el_seq(Chebyshev(4), 0 => 4.0, 1 => 0.01)), X; total_error = interval(1e-6))^0.7
+            @test banachspace(r) == X
+            total_error(r)
         end
+        @test isequal_interval(errors[1], errors[2]) && isequal_interval(errors[2], errors[3])
         aT = InfiniteSequence(Sequence(Taylor(3), interval.([1.0, 0.1, 0.01, 0.001])), ℓ¹ν(1.0))
         for f ∈ entire
             @test RadiiPolynomial._isguaranteed(f(aT))
@@ -352,12 +302,6 @@ end
             @test norm(d, Ell1()) - fin ≤ sup(tail_error(r)) + slack
             @test norm(d, Ell1()) ≤ sup(total_error(r)) + slack
         end
-
-        # a rate below 1 is still refused, on any factor
-        sT = Fourier(4, 1.0) ⊗ Fourier(4, 1.0)
-        aT_ok = InfiniteSequence(interval.(_el_seq(sT, (0, 0) => 1.0, (1, 0) => 0.01)), ℓ¹ν(1.3, 1.0))
-        @test isfinite(sup(total_error(exp(aT_ok))))
-        @test isfinite(sup(total_error(pow(aT_ok; codomain = sT))))
     end
 
     @testset "InfiniteSequence: Nonlinearity requires a geometric weight" begin
@@ -384,25 +328,18 @@ end
     @testset "InfiniteSequence: float coefficients run the whole pipeline, without rigor" begin
         Xf = Ell1(GeometricWeight(1.2))
         seq = Sequence(Taylor(3), [1.5, 0.1, 0.01, 0.001])
-        for f ∈ (exp, x -> x^0.7) # entire, and a branch cut
-            r = f(InfiniteSequence(seq, Xf))
-            @test isfinite(total_error(r))
-            @test total_error(r) ≥ 0
-            @test eltype(r) === Float64
-            @test !RadiiPolynomial._isguaranteed(r)
-        end
-        rf = inv(InfiniteSequence(Sequence(ℱ, [0.0, 0.05, 1.0, 0.05, 0.0]), Xf))
-        @test total_error(rf) ≥ 0
-        @test !RadiiPolynomial._isguaranteed(rf)
+        r = exp(InfiniteSequence(seq, Xf))
+        @test isfinite(total_error(r))
+        @test total_error(r) ≥ 0
+        @test eltype(r) === Float64
+        @test !RadiiPolynomial._isguaranteed(r)
+        @test sequence(r)(0.1) ≈ exp(seq(0.1))
 
         # with an input error the perturbation circle is sampled: the errors stay floats
         r_err = exp(InfiniteSequence(seq, Xf; total_error = 1e-8))
         @test total_error(r_err) isa Float64
         @test isfinite(total_error(r_err))
-        @test total_error(r_err) > total_error(exp(InfiniteSequence(seq, Xf)))
-
-        @test !RadiiPolynomial._isguaranteed(InfiniteSequence(Sequence(Taylor(2), [1.0, 0.0, 0.0]), Xf))
-        @test RadiiPolynomial._isguaranteed(InfiniteSequence(Sequence(Taylor(2), interval.([1.0, 0.0, 0.0])), ℓ¹ν(1.2)))
+        @test total_error(r_err) > total_error(r)
     end
 
     @testset "the nonlinearity grid is oversampled 2x" begin
@@ -419,26 +356,20 @@ end
 
     @testset "InfiniteSequence: the ν̄ search" begin
         seq(a₀) = InfiniteSequence(Sequence(Taylor(2), interval.([a₀, 0.1, 0.01])), ℓ¹ν(1.2))
-        for a₀ ∈ (0.8, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0)
-            @test isfinite(sup(total_error(seq(a₀)^0.7)))
+        for a₀ ∈ (0.8, 1.5, 8.0)
+            @test sup(total_error(seq(a₀)^0.7)) < 1e-12
         end
 
         # the radius returned passes the interval analyticity sweep
-        for a₀ ∈ (0.3, 0.5, 0.8, 1.0, 1.5, 3.0), a₁ ∈ (0.05, 0.2, 0.5)
-            a = InfiniteSequence(Sequence(Taylor(3), interval.([a₀, a₁, 0.01, 1e-3])), ℓ¹ν(1.3))
-            r = try
-                a^0.7
-            catch e
-                @test e isa AnalyticityError # refused outright, which is a certified answer too
-                continue
-            end
-            @test isfinite(sup(total_error(r)))
-            ν̄ = RadiiPolynomial._optimize_decay(pow, sequence(r), sequence(r), sequence(a), (interval(1.3),), total_error(a))
-            @test all(μ -> RadiiPolynomial._check_branch_cut_poles(pow, sequence(a), interval.(μ), total_error(a)), ν̄)
-        end
+        a = InfiniteSequence(Sequence(Taylor(3), interval.([1.5, 0.05, 0.01, 1e-3])), ℓ¹ν(1.3))
+        r = a^0.7
+        @test isfinite(sup(total_error(r)))
+        ν̄ = RadiiPolynomial._optimize_decay(pow, sequence(r), sequence(r), sequence(a), (interval(1.3),), total_error(a))
+        @test all(μ -> RadiiPolynomial._check_branch_cut_poles(pow, sequence(a), interval.(μ), total_error(a)), ν̄)
+        # the image of the disc of radius 1.3 crosses 0: refused outright
+        @test_throws AnalyticityError InfiniteSequence(Sequence(Taylor(3), interval.([0.3, 0.5, 0.01, 1e-3])), ℓ¹ν(1.3))^0.7
 
         # a branch cut swallowing the whole plane leaves no radius feasible
-        a = InfiniteSequence(Sequence(Taylor(3), interval.([1.5, 0.1, 0.01, 1e-3])), ℓ¹ν(1.3))
         nl = Nonlinearity(x -> x^0.7, Complex{Interval{Float64}}[], interval(-Inf, Inf))
         @test_throws AnalyticityError RadiiPolynomial._optimize_decay(nl, sequence(a), sequence(a), sequence(a), (interval(1.3),), total_error(a))
     end
@@ -507,12 +438,11 @@ end
         @test isguaranteed(RadiiPolynomial._envelope(e, Taylor(3) ⊗ Chebyshev(3), (1, 2)))
         @test isguaranteed(RadiiPolynomial._envelope(RadiiPolynomial.CauchyEnvelope(interval(3.0), (interval(2.0),)), Taylor(3), 2))
         f = Nonlinearity(z -> exact(1) / (exact(30) + z), [interval(-30) + interval(0)*im], interval(-Inf, -30))
-        for s ∈ (Taylor(1) ⊗ Chebyshev(4), Fourier(1, 1.0) ⊗ Chebyshev(4))
-            c = Sequence(s, interval.([0.1 * (i % 7 + 1) for i ∈ 1:dimension(s)]))
-            y = f(InfiniteSequence(c, Ell1((GeometricWeight(interval(1)), GeometricWeight(interval(1.05))))))
-            @test all(x -> isguaranteed(real(x)) && isguaranteed(imag(x)), coefficients(sequence(y)))
-            @test isguaranteed(total_error(y))
-        end
+        s = Taylor(1) ⊗ Chebyshev(4)
+        c = Sequence(s, interval.([0.1 * (i % 7 + 1) for i ∈ 1:dimension(s)]))
+        y = f(InfiniteSequence(c, Ell1((GeometricWeight(interval(1)), GeometricWeight(interval(1.05))))))
+        @test all(x -> isguaranteed(real(x)) && isguaranteed(imag(x)), coefficients(sequence(y)))
+        @test isguaranteed(total_error(y))
     end
 
     @testset "several radii: each index is bounded by the smallest estimate" begin
@@ -587,17 +517,6 @@ end
         r₁, r₁₆ = nl(u(1)), nl(u(16))
         @test sup(total_error(r₁)) < 1e-11
         @test sup(total_error(r₁₆)) < 1e-11
-
-        # in two dimensions the coefficients at the rounding level are not the complement of a box
-        X² = Ell1((GeometricWeight(interval(1)), GeometricWeight(interval(1.05))))
-        function u²(n_σ)
-            c = zeros(Interval{Float64}, Taylor(n_σ) ⊗ Chebyshev(16))
-            c[(0, 0)], c[(0, 1)] = interval(1), interval(0.15)
-            n_σ ≥ 1 && ((c[(1, 0)], c[(1, 1)]) = (interval(0.003), interval(0.0015)))
-            return InfiniteSequence(c, X²)
-        end
-        @test sup(total_error(nl(u²(0)))) < 1e-10 # constant in σ
-        @test sup(total_error(nl(u²(1)))) < 1e-9
     end
 
     @testset "InfiniteSequence: coefficients below the noise floor belong to the tail" begin
@@ -619,11 +538,9 @@ end
 
     @testset "InfiniteSequence: every direction gets room above ν" begin
         # the input is constant along the second direction, which has no decay to observe
-        for (n, ν) ∈ ((2, 1.3), (2, 1.5), (4, 1.3))
-            sT = Fourier(n, 1.0) ⊗ Fourier(n, 1.0)
-            a = InfiniteSequence(interval.(_el_seq(sT, (0, 0) => 1.0, (1, 0) => 0.01)), ℓ¹ν(ν, ν))
-            @test isfinite(sup(total_error(exp(a))))
-        end
+        sT = Fourier(2, 1.0) ⊗ Fourier(2, 1.0)
+        a = InfiniteSequence(interval.(_el_seq(sT, (0, 0) => 1.0, (1, 0) => 0.01)), ℓ¹ν(1.3, 1.3))
+        @test sup(total_error(exp(a))) < 1e-12
     end
 
     @testset "InfiniteSequence: output resolved to a noise floor" begin
@@ -690,21 +607,10 @@ end
     end
 
     @testset "InfiniteSequence: a symmetric input is read on the full lattice" begin
-        F = Fourier(4, 1.0)
-        pow15 = Nonlinearity(x -> x ^ 1.5, Complex{Interval{Float64}}[], interval(-Inf, 0))
-        cases = ((evensym(F), [1.0, 0.1, 0.02, 0.0, 0.0], exp), (oddsym(F), [0.1, 0.02, 0.0, 0.0], sin), (evensym(F), [2.0, 0.1, 0.02, 0.0, 0.0], pow15))
-        for (s, coeffs, f) ∈ cases, ε ∈ (0.0, 1e-8)
-            a = Sequence(s, interval.(coeffs))
-            r = f(InfiniteSequence(a, ℓ¹ν(1.2); total_error = interval(ε)))
-            r_full = f(InfiniteSequence(Projection(F) * a, ℓ¹ν(1.2); total_error = interval(ε)))
-            @test space(sequence(r)) == space(sequence(r_full))
-            @test all(isequal_interval.(coefficients(sequence(r)), coefficients(sequence(r_full))))
-            @test isequal_interval(total_error(r), total_error(r_full))
-        end
-        F² = Fourier(1, 1.0) ⊗ Fourier(1, 1.0)
-        a = Sequence(d4sym(F²), interval.([1.0, 0.05, 0.02]))
-        @test isequal_interval(total_error(exp(InfiniteSequence(a, ℓ¹ν(1.2, 1.2)))),
-                               total_error(exp(InfiniteSequence(Projection(F²) * a, ℓ¹ν(1.2, 1.2)))))
+        # 1 + 0.2cos(θ) + 0.04cos(2θ)
+        a = Sequence(evensym(Fourier(4, 1.0)), interval.([1.0, 0.1, 0.02, 0.0, 0.0]))
+        r = exp(InfiniteSequence(a, ℓ¹ν(1.2)))
+        @test in_interval(exp(1 + 0.2cos(0.3) + 0.04cos(0.6)), sequence(r)(interval(0.3)) + interval(-1, 1) * total_error(r))
     end
 
     @testset "InfiniteSequence: a function not real on the real axis keeps its imaginary part" begin

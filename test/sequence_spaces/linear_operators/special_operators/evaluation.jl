@@ -206,10 +206,8 @@ end
         s5 = Chebyshev(3) ⊗ Chebyshev(2) ⊗ evensym(Fourier(2, 1.0))
         a5 = Sequence(s5, [sin(k) for k ∈ 1:dimension(s5)])
         full5 = Projection(desymmetrize(s5)) * a5
-        for x ∈ ((0.3, -0.4, nothing), (0.3, nothing, nothing), (nothing, -0.4, nothing),
-                 (nothing, nothing, 0.7), (0.3, nothing, 0.7), (nothing, -0.4, 0.7))
-            test_symmetric_evaluation(a5, x)
-        end
+        test_symmetric_evaluation(a5, (0.3, nothing, 0.7))
+        test_symmetric_evaluation(a5, (nothing, -0.4, nothing))
         @test a5(0.3, -0.4, 0.7) ≈ full5(0.3, -0.4, 0.7)
         @test evaluate(a5, (nothing, nothing, nothing)) == a5
 

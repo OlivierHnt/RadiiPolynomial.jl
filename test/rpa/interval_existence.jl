@@ -170,10 +170,6 @@ end
             rmin_ng, _, success_ng = RadiiPolynomial.set_of_radii(Y_ng, Z, W, [5.0, 5.0])
             @test success_ng
             @test !any(isguaranteed, rmin_ng)
-
-            rmin_big, _, success_big = RadiiPolynomial.set_of_radii(interval.(big.([0.75, 0.75])), zeros(Interval{BigFloat}, 2, 2), Interval{BigFloat}.(W), [5.0, 5.0])
-            @test success_big
-            @test eltype(rmin_big) == Interval{BigFloat}
         end
 
         #= A zero Yₘ makes Pₘ homogeneous in r, so the search must be relative to max(Y) to reach

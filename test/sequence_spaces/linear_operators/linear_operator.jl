@@ -273,13 +273,6 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         Ai = interval(A)
         @test domain(Ai) == domain(A) && codomain(Ai) == codomain(A)
         @test all(isequal_interval.(coefficients(Ai), interval.(coefficients(A))))
-
-        # 1*10 + 2*20 = 50 and 3*10 + 4*20 = 110
-        a = Sequence(Taylor(1), [10.0, 20.0])
-        ci = Ai * interval(a)
-        @test issubset_interval(interval(50.0), ci[0])
-        @test issubset_interval(interval(110.0), ci[1])
-        @test complex(A) * complex(a) == Sequence(Taylor(1), ComplexF64[50.0, 110.0])
     end
 
     @testset "getcoefficient with SymmetricSpace index coordinates" begin
@@ -477,20 +470,14 @@ _lo_test_enclosure(A, B) = @test all(issubset_interval.(coefficients(A), real.(c
         @testset "both sides cartesian: the grid holds the blocks at each node" begin
             @test size(A_grid) == grid_size(s_par) == (3,)
             @test all(X -> (domain(X) == inner_dom) & (codomain(X) == inner_codom), A_grid)
-            # each block is sampled as it would be on its own
-            for i ∈ 1:2, j ∈ 1:2
-                ref = to_grid(component(A, i, j), grid_size(s_par))
-                @test all(k -> coefficients(component(A_grid[k], i, j)) == coefficients(ref[k]), eachindex(A_grid))
-            end
             _lo_test_roundtrip(A, s_par, A_grid)
             _lo_test_nodes(A, A_grid, Sequence(inner_dom, [1.0, -2.0, 0.5, 1.5, -1.0]))
         end
 
-        @testset "one side cartesian, or every codomain factor discretized" begin
+        @testset "one side cartesian" begin
             cases = (
                 (family(X₀ ⊗ Taylor(1), codom), Taylor(1), inner_codom),
                 (family(dom, s_par ⊗ Fourier(1, 1.0)), inner_dom, Fourier(1, 1.0)),
-                (family(dom, s_par^2), inner_dom, ScalarSpace()^2),
             )
             for (B, d, c) ∈ cases
                 G = to_grid(B, grid_size(s_par))

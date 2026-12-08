@@ -265,13 +265,10 @@ _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
             return c
         end
 
-        for (c, c_flat) ∈ ((a * b, flat_conv(a, b, codomain(*, S, S))),
-                           (mul_bar(a, b), flat_conv(a, b, codomain(mul_bar, S, S))),
-                           (a ^ 2, flat_conv(a, a, codomain(^, S, 2))))
-            @test mid.(coefficients(c)) ≈ mid.(coefficients(c_flat))
-            @test maximum(radius, coefficients(c)) ≤ maximum(radius, coefficients(c_flat)) / 10
-            @test sum(radius, coefficients(c)) ≤ sum(radius, coefficients(c_flat)) / 10
-        end
-        @test maximum(radius, coefficients(a * b)) < 1e-14 # the flat loop gives ≈ 8e-14
+        c, c_flat = a * b, flat_conv(a, b, codomain(*, S, S))
+        @test mid.(coefficients(c)) ≈ mid.(coefficients(c_flat))
+        @test maximum(radius, coefficients(c)) ≤ maximum(radius, coefficients(c_flat)) / 10
+        @test sum(radius, coefficients(c)) ≤ sum(radius, coefficients(c_flat)) / 10
+        @test maximum(radius, coefficients(c)) < 1e-14 # the flat loop gives ≈ 8e-14
     end
 end

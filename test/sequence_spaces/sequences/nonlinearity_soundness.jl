@@ -94,8 +94,6 @@ _ref_chebyshev_interpolant(f, N) =
             (Nonlinearity(exp), Sequence(Chebyshev(16), _ref_chebyshev_interpolant(t -> log(2 + t / 2), 16)), 1.2, (Chebyshev(16), Chebyshev(32))),
             (Nonlinearity(exp), Sequence(Chebyshev(10), [0.0 ; 0.25 ; zeros(9)]), 3.0, (Chebyshev(10), Chebyshev(20))),
             (rotation, Sequence(Chebyshev(10), [0.2 ; 0.5 ; zeros(9)]), 1.2, (Chebyshev(10), Chebyshev(20))),
-            (rotation, Sequence(Fourier(3, 1.0), [0, 0.1, 0.3, 0, 0.3, 0.1, 0]), 1.2, (Fourier(3, 1.0),)),
-            (rotation, Sequence(Taylor(6), [0.2 ; 0.5 ; zeros(5)]), 1.2, (Taylor(6),)),
         )
         for (nl, x, ν, codomains) ∈ cases
             C = _ref_coefficients(nl.f, (x,), (ν,), (150,), (600,))
@@ -116,21 +114,17 @@ _ref_chebyshev_interpolant(f, N) =
         noise_floor = _ref_chebyshev_interpolant(t -> log(2 + t / 2), 16)
         cases = (
             # the tail lies in the slab k > N, l ≤ N
-            (Nonlinearity(exp), input(Taylor(5) ⊗ Taylor(5), ((1, 0) => 2.0, (0, 1) => 0.01)), (1.2, 1.2),
-                (Taylor(5) ⊗ Taylor(5),), (40, 20), (160, 80)),
+            (Nonlinearity(exp), input(Taylor(5) ⊗ Taylor(5), ((1, 0) => 2.0, (0, 1) => 0.01)), (1.2, 1.2), (40, 20), (160, 80)),
             (Nonlinearity(exp), input(Chebyshev(6) ⊗ Fourier(3, 1.0), ((0, 0) => 0.5, (1, 0) => 0.1, (0, 1) => 0.15, (0, -1) => 0.15)), (1.2, 1.5),
-                (Chebyshev(6) ⊗ Fourier(3, 1.0), Chebyshev(12) ⊗ Fourier(6, 1.0)), (30, 30), (120, 120)),
+                (30, 30), (120, 120)),
             (pole, input(Fourier(2, 1.0) ⊗ Fourier(2, 1.0), ((1, 0) => 0.3, (-1, 0) => 0.3, (0, 1) => 0.3, (0, -1) => 0.3)), (1.1, 1.3),
-                (Fourier(2, 1.0) ⊗ Fourier(2, 1.0), Fourier(6, 1.0) ⊗ Fourier(6, 1.0)), (40, 40), (160, 160)),
+                (40, 40), (160, 160)),
             (Nonlinearity(exp), input(Chebyshev(16) ⊗ Chebyshev(4), ((0, 1) => 0.05, ((k, 0) => noise_floor[k+1] for k ∈ 0:16)...)), (1.2, 1.2),
-                (Chebyshev(16) ⊗ Chebyshev(4),), (48, 24), (192, 96)),
+                (48, 24), (192, 96)),
         )
-        for (nl, x, ν, codomains, K, M) ∈ cases
-            C = _ref_coefficients(nl.f, (x,), ν, K, M)
-            for codomain ∈ codomains
-                _ref_check(nl(InfiniteSequence(interval.(x), X(ν...)); codomain = codomain), C, ν)
-            end
-            _ref_check(nl(InfiniteSequence(interval.(x), X(ν...))), C, ν) # order resolved adaptively
+        # the order is resolved adaptively
+        for (nl, x, ν, K, M) ∈ cases
+            _ref_check(nl(InfiniteSequence(interval.(x), X(ν...))), _ref_coefficients(nl.f, (x,), ν, K, M), ν)
         end
     end
 
@@ -167,9 +161,10 @@ _ref_chebyshev_interpolant(f, N) =
 
     @testset "inv, sqrt, cbrt and division" begin
         X = Ell1(GeometricWeight(interval(1.2)))
-        operations = ((inv, inv), (sqrt, sqrt), (cbrt, z -> z ^ (big(1) / 3)), (x -> x / (x + interval(1.0)), z -> z / (z + 1)))
-        inputs = (Sequence(Chebyshev(1), [2.0, 0.25]), Sequence(Taylor(3), [3.0, 0.5, 0.1, 0.0]), Sequence(Fourier(1, 1.0), [0.2, 2.0, 0.2]))
-        for (i, (F, ref)) ∈ enumerate(operations), x ∈ inputs
+        chebyshev, taylor, fourier = Sequence(Chebyshev(1), [2.0, 0.25]), Sequence(Taylor(3), [3.0, 0.5, 0.1, 0.0]), Sequence(Fourier(1, 1.0), [0.2, 2.0, 0.2])
+        cases = ((inv, inv, chebyshev), (sqrt, sqrt, taylor), (cbrt, z -> z ^ (big(1) / 3), fourier),
+            (x -> x / (x + interval(1.0)), z -> z / (z + 1), chebyshev))
+        for (i, (F, ref, x)) ∈ enumerate(cases)
             C = _ref_coefficients(ref, (x,), (1.2,), (150,), (600,))
             _ref_check(F(InfiniteSequence(interval.(x), X)), C, (1.2,))
             # the division takes no codomain

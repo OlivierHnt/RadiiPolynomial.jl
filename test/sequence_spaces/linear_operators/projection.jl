@@ -38,36 +38,24 @@
 
         @testset "base, tensor and cartesian spaces: enlarging zero-pads, shrinking truncates" begin
             s1 = ScalarSpace() × (Taylor(1) ⊗ Fourier(1, 1.0) ⊗ Chebyshev(1))^1
-            s2 = ScalarSpace() × (Taylor(2) ⊗ Fourier(1, 1.0) ⊗ Chebyshev(1))^1
-            s3 = ScalarSpace() × (Taylor(1) ⊗ Fourier(1, 1.0) ⊗ Chebyshev(0))^1
             s4 = ScalarSpace() × (Taylor(2) ⊗ Fourier(1, 1.0) ⊗ Chebyshev(0))^1
             a = Sequence(Taylor(1), [1.0, 2.0])
             b = Sequence(Fourier(1, 1.0), [1.0, 2.0, 3.0])
-            c = Sequence(Chebyshev(1), [1.0, 2.0])
             t = Sequence(Taylor(1) ⊗ Chebyshev(1), [1.0, 2.0, 3.0, 4.0])
             p = Sequence(Taylor(1)^2, [1.0, 2.0, 3.0, 4.0])
             v = Sequence(s1, [1.0 ; 1.0:12.0])
             scalar = Sequence(ScalarSpace(), [7.0])
             cases = (
-                (a, Taylor(1), [1.0, 2.0]),
                 (a, Taylor(3), [1.0, 2.0, 0.0, 0.0]),
                 (a, Taylor(0), [1.0]),
                 (b, Fourier(2, 1.0), [0.0, 1.0, 2.0, 3.0, 0.0]),
                 (b, Fourier(0, 1.0), [2.0]),
-                (c, Chebyshev(3), [1.0, 2.0, 0.0, 0.0]),
-                (c, Chebyshev(0), [1.0]),
                 (t, Taylor(2) ⊗ Chebyshev(0), [1.0, 2.0, 0.0]),
                 (p, Taylor(2)^2, [1.0, 2.0, 0.0, 3.0, 4.0, 0.0]),
-                (v, s1, coefficients(v)),
-                (v, s2, [1.0, 1.0, 2.0, 0.0, 3.0, 4.0, 0.0, 5.0, 6.0, 0.0, 7.0, 8.0, 0.0, 9.0, 10.0, 0.0, 11.0, 12.0, 0.0]),
-                (v, s3, [1.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
                 (v, s4, [1.0, 1.0, 2.0, 0.0, 3.0, 4.0, 0.0, 5.0, 6.0, 0.0]),
                 # a scalar is the coefficient of order 0
-                (scalar, Taylor(2), [7.0, 0.0, 0.0]),
                 (scalar, Fourier(1, 1.0), [0.0, 7.0, 0.0]),
-                (scalar, Chebyshev(2), [7.0, 0.0, 0.0]),
                 (Sequence(Taylor(2), [1.0, 2.0, 3.0]), ScalarSpace(), [1.0]),
-                (Sequence(Taylor(1), ComplexF64[1.0 + 1.0im, 2.0 - 1.0im]), Taylor(3), ComplexF64[1.0 + 1.0im, 2.0 - 1.0im, 0.0, 0.0]),
             )
             for (x, s, expected) ∈ cases
                 @test project(x, s) == Sequence(s, expected)

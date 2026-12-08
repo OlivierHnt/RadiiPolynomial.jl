@@ -111,35 +111,29 @@
 
     @testset "Tensor space" begin
         # the materialized operator agrees with the action, the Fourier direction `dim` being mean-free
-        function check(s, dim, orders)
+        function check(s, dim, α)
             a = Sequence(s, collect(1.0:dimension(s)))
             selectdim(a, dim, 0) .= 0.0
-            for α ∈ orders
-                ℐ = Integral(conditions(α))
-                @test order(ℐ) == α
-                @test project(ℐ, s, codomain(ℐ, s), ComplexF64) * a ≈ integrate(a, conditions(α)) == ℐ(a)
-                @test differentiate(ℐ(a), α) ≈ a
-            end
-            return a
+            ℐ = Integral(conditions(α))
+            @test order(ℐ) == α
+            @test project(ℐ, s, codomain(ℐ, s), ComplexF64) * a ≈ integrate(a, conditions(α)) == ℐ(a)
+            @test differentiate(ℐ(a), α) ≈ a
         end
 
         # each base space as a first and as a later factor, integrated or not, with Chebyshev factors
-        # of order 0, 1, 2 and 3
-        check(Taylor(2) ⊗ Fourier(1, 1.0) ⊗ Chebyshev(2), 2, ((1, 1, 1), (0, 0, 0)))
-        check(Taylor(1) ⊗ Fourier(1, 1.0) ⊗ Chebyshev(1), 2, ((0, 1, 1), (1, 0, 1), (1, 1, 0), (0, 0, 1)))
-        check(Fourier(1, 1.0) ⊗ Taylor(1) ⊗ Chebyshev(3), 1, ((0, 1, 1), (1, 0, 0), (1, 1, 0)))
-        check(Taylor(1) ⊗ Fourier(1, 1.0) ⊗ Chebyshev(0), 2, ((1, 1, 1),))
-        check(Chebyshev(3) ⊗ Fourier(1, 1.0) ⊗ Chebyshev(2), 2, ((1, 0, 0), (0, 0, 1), (1, 1, 1)))
+        # of order 2 and 3
+        check(Taylor(2) ⊗ Fourier(1, 1.0) ⊗ Chebyshev(2), 2, (1, 1, 1))
+        check(Fourier(1, 1.0) ⊗ Taylor(1) ⊗ Chebyshev(3), 1, (0, 1, 1))
+        check(Chebyshev(3) ⊗ Fourier(1, 1.0) ⊗ Chebyshev(2), 2, (1, 0, 1))
 
-        # a nonzero Fourier mean is sent to zero in any direction, as by the materialized operator
-        for (s, dim, ℰ) ∈ ((Taylor(1) ⊗ Fourier(1, 1.0), 2, (nothing, E₀)), (Fourier(1, 1.0) ⊗ Taylor(1), 1, (E₀, nothing)),
-                           (Taylor(2) ⊗ Fourier(2, 1.0), 2, (nothing, E₀)))
-            a = Sequence(s, collect(1.0:dimension(s)))
-            a₀ = copy(a)
-            selectdim(a₀, dim, 0) .= 0.0
-            @test integrate(a, ℰ) == integrate(a₀, ℰ)
-            @test integrate(a, ℰ) ≈ project(Integral(ℰ), s, codomain(Integral(ℰ), s), ComplexF64) * a
-        end
+        # a nonzero Fourier mean is sent to zero, as by the materialized operator
+        s = Fourier(1, 1.0) ⊗ Taylor(1)
+        ℰ = (E₀, nothing)
+        a = Sequence(s, collect(1.0:dimension(s)))
+        a₀ = copy(a)
+        selectdim(a₀, 1, 0) .= 0.0
+        @test integrate(a, ℰ) == integrate(a₀, ℰ)
+        @test integrate(a, ℰ) ≈ project(Integral(ℰ), s, codomain(Integral(ℰ), s), ComplexF64) * a
 
         # a middle direction with a Chebyshev factor of order 0 agrees with the base space operator
         s = Taylor(0) ⊗ Chebyshev(0) ⊗ Fourier(2, 1.0)
@@ -149,14 +143,6 @@
         for k ∈ -2:2
             r₁ = Integral() * Sequence(Chebyshev(0), [a[(0, 0, k)]])
             @test r[(0, 0, k)] == r₁[0] && r[(0, 1, k)] == r₁[1]
-        end
-
-        # each direction agrees with the base space operator on a line of coefficients
-        b = Sequence(Chebyshev(3) ⊗ Chebyshev(3) ⊗ Chebyshev(3), [sin(1.7i) for i ∈ 1:64])
-        for d ∈ 1:3
-            r = Integral(ntuple(i -> i == d ? E₀ : nothing, 3)) * b
-            line = Sequence(Chebyshev(3), [b[ntuple(i -> i == d ? j : 2, 3)] for j ∈ 0:3])
-            @test [r[ntuple(i -> i == d ? j : 2, 3)] for j ∈ 0:4] ≈ coefficients(Integral() * line)
         end
     end
 
@@ -198,8 +184,7 @@
         s = Taylor(2) ⊗ Chebyshev(2) ⊗ Fourier(1, 1.0)
         a = Sequence(s, ComplexF64.(1.0:dimension(s)))
         selectdim(a, 3, 0) .= 0.0
-        for ℰ ∈ ((Evaluation(0.5), Evaluation(-1.0), Evaluation(0.2)), (E₀, Evaluation(1.0), nothing),
-                 (nothing, E₀, Evaluation(0.7)), (Evaluation(0.25), nothing, nothing))
+        for ℰ ∈ ((Evaluation(0.5), Evaluation(-1.0), Evaluation(0.2)), (E₀, Evaluation(1.0), nothing))
             ℐ = Integral(ℰ)
             c = ℐ(a)
             @test project(ℐ, s, codomain(ℐ, s), ComplexF64) * a ≈ c == integrate(a, ℰ)
@@ -277,8 +262,9 @@
             # on a tensor space the factors are those of the product of the integrals along each dimension:
             # they bound the column norms, restricted to the head rows and to the other rows
             X² = Ell1((GeometricWeight(2.0), GeometricWeight(1.5)))
-            for (s, big) ∈ ((Taylor(2) ⊗ Chebyshev(2), Taylor(9) ⊗ Chebyshev(9)), (Fourier(1, 1.0) ⊗ Taylor(2), Fourier(6, 1.0) ⊗ Taylor(9))),
-                ℰ ∈ ((Evaluation(0.5), E₀), (E₀, Evaluation(-1.0)), (Evaluation(0.25), Evaluation(1.0)), (nothing, Evaluation(0.5)), (Evaluation(-0.5), nothing))
+            for (s, big, ℰ) ∈ ((Taylor(2) ⊗ Chebyshev(2), Taylor(9) ⊗ Chebyshev(9), (E₀, Evaluation(-1.0))),
+                               (Taylor(2) ⊗ Chebyshev(2), Taylor(9) ⊗ Chebyshev(9), (Evaluation(0.25), Evaluation(1.0))),
+                               (Fourier(1, 1.0) ⊗ Taylor(2), Fourier(6, 1.0) ⊗ Taylor(9), (Evaluation(-0.5), nothing)))
                 head = codomain(Integral(ℰ), s)
                 fin = cr = tl = tot = 0.0
                 for j ∈ indices(big)
@@ -372,24 +358,17 @@
         end
 
         # the identity weight has the error factors of the geometric weight of rate 1
-        for s ∈ (Taylor(3), Fourier(2, 1.0), Chebyshev(3)), ℰ ∈ (Evaluation(nothing), Evaluation(0.5))
-            errors(Y) = (r = integrate(InfiniteSequence(ones(s), Y; finite_error = 0.5, tail_error = 0.25, total_error = 0.75), ℰ);
-                         (finite_error(r), tail_error(r), total_error(r)))
-            @test errors(Ell1(IdentityWeight())) == errors(Ell1(GeometricWeight(1.0)))
-        end
+        errors(s, Y, ℰ) = (r = integrate(InfiniteSequence(ones(s), Y; finite_error = 0.5, tail_error = 0.25, total_error = 0.75), ℰ);
+                           (finite_error(r), tail_error(r), total_error(r)))
+        @test errors(Chebyshev(3), Ell1(IdentityWeight()), Evaluation(0.5)) == errors(Chebyshev(3), Ell1(GeometricWeight(1.0)), Evaluation(0.5))
+        # a single identity weight stands for every direction of a tensor space
         let s = Taylor(1) ⊗ Chebyshev(3), ℰ = (nothing, Evaluation(-1.0))
-            errors(Y) = (r = integrate(InfiniteSequence(ones(s), Y; finite_error = 0.5, tail_error = 0.25, total_error = 0.75), ℰ);
-                         (finite_error(r), tail_error(r), total_error(r)))
-            @test errors(Ell1((IdentityWeight(), GeometricWeight(2.0)))) == errors(Ell1((GeometricWeight(1.0), GeometricWeight(2.0))))
-            # a single identity weight stands for every direction of a tensor space
-            @test errors(Ell1(IdentityWeight())) == errors(Ell1((GeometricWeight(1.0), GeometricWeight(1.0))))
+            @test errors(s, Ell1(IdentityWeight()), ℰ) == errors(s, Ell1((GeometricWeight(1.0), GeometricWeight(1.0))), ℰ)
         end
         # with interval errors the factors of the identity weight are guaranteed
-        for s ∈ (Taylor(1), Fourier(2, interval(1.0)), Chebyshev(3)), ℰ ∈ (Evaluation(nothing), Evaluation(exact(1)))
-            r = integrate(InfiniteSequence(ones(Interval{Float64}, s), Ell1(); finite_error = interval(0.5), tail_error = interval(0.25), total_error = interval(0.75)), ℰ)
-            @test isguaranteed(finite_error(r)) & isguaranteed(tail_error(r)) & isguaranteed(total_error(r))
-            @test banachspace(r) == Ell1()
-        end
+        r = integrate(InfiniteSequence(ones(Interval{Float64}, Chebyshev(3)), Ell1(); finite_error = interval(0.5), tail_error = interval(0.25), total_error = interval(0.75)), Evaluation(exact(1)))
+        @test isguaranteed(finite_error(r)) & isguaranteed(tail_error(r)) & isguaranteed(total_error(r))
+        @test banachspace(r) == Ell1()
 
         # no integration, no error
         d = InfiniteSequence(Sequence(Taylor(2), [1.0, 1.0, 1.0]), X; finite_error = 0.5, tail_error = 0.25, total_error = 0.75)

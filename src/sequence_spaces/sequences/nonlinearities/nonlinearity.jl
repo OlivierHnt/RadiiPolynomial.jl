@@ -61,8 +61,9 @@ function (nl::Nonlinearity)(a::InfiniteSequence; codomain::Union{Nothing,Sequenc
     if codomain === nothing
         c, d = _resolve(evaluate, space(seq_a))
     else
-        d = evaluate(codomain)
-        c = project(d, codomain)
+        full = desymmetrize(codomain)
+        d = evaluate(full)
+        c = project(d, full)
     end
 
     ν̄ = map(μ -> _maybe_interval.(eltype(a), μ), _optimize_decay(nl, c, d, seq_a, ν, ρ))
@@ -79,10 +80,11 @@ function (nl::Nonlinearity)(a::InfiniteSequence; codomain::Union{Nothing,Sequenc
         _enclose!(c, envelope) # the noise is enclosed by its envelope
     end
 
-    return InfiniteSequence(c, banachspace(a);
+    b = InfiniteSequence(c, banachspace(a);
         finite_error = finite_err + pert,
         tail_error   = tail_err + pert,
         total_error  = total_err)
+    return codomain === nothing ? b : recenter(b, codomain)
 end
 
 # radius ρ > ε of the disc on which the input error is bounded. The first ε + 2⁻ʲ within which f is analytic

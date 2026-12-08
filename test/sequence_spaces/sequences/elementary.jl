@@ -564,6 +564,15 @@ end
         @test in_interval(exp(1 + 0.2cos(0.3) + 0.04cos(0.6)), sequence(r)(interval(0.3)) + interval(-1, 1) * total_error(r))
     end
 
+    @testset "InfiniteSequence: the codomain is the space of the result" begin
+        a = InfiniteSequence(Sequence(evensym(Fourier(4, 1.0)), interval.([1.0, 0.1, 0.02, 0.0, 0.0])), ℓ¹ν(1.2))
+        for codomain ∈ (Fourier(2, 1.0), Fourier(40, 1.0), evensym(Fourier(40, 1.0)))
+            r = Nonlinearity(exp)(a; codomain = codomain)
+            @test space(sequence(r)) == codomain
+            @test in_interval(exp(1 + 0.2cos(0.3) + 0.04cos(0.6)), sequence(r)(interval(0.3)) + interval(-1, 1) * total_error(r))
+        end
+    end
+
     @testset "InfiniteSequence: a function not real on the real axis keeps its imaginary part" begin
         nl = Nonlinearity(x -> exp(im * x), Complex{Interval{Float64}}[], emptyinterval())
         r = nl(InfiniteSequence(Sequence(Chebyshev(1), interval.([0.0, 0.25])), ℓ¹ν(1.2)); codomain = Chebyshev(12))

@@ -43,7 +43,7 @@ makedocs(;
     authors = "Olivier Hénot",
     sitename = "RadiiPolynomial.jl",
     format = Documenter.HTML(;
-        assets = ["assets/radiipolynomial.css"],
+        assets = ["assets/favicon.ico", "assets/radiipolynomial.css"],
         prettyurls = get(ENV, "CI", "false") == "true",
         canonical = "https://olivierhnt.github.io/RadiiPolynomial.jl",
         collapselevel = 1,

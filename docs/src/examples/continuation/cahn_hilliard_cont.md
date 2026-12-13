@@ -56,7 +56,7 @@ nothing # hide
 ### Step 2: Approximation (floating-point arithmetic)
 
 ```@example cahn_hilliard_cont
-N₁, N₂ = 8, 8
+N₁, N₂ = 16, 16
 K = 20
 
 θ_grid = [θ(curves, cospi(j₁/N₁), cospi(j₂/N₂)) for j₁ ∈ 0:N₁, j₂ ∈ 0:N₂]

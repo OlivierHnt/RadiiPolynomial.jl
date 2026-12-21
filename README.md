@@ -1,10 +1,16 @@
-<h1 align="center">
-RadiiPolynomial
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/logo-dark.svg">
+    <img alt="RadiiPolynomial.jl logo" src="docs/src/assets/logo.svg" width="180">
+  </picture>
+
+  <h1>RadiiPolynomial.jl</h1>
 
 [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://OlivierHnt.github.io/RadiiPolynomial.jl/stable)
 [![DOI](https://img.shields.io/badge/DOI-10.5281/zenodo.5705258-_?colorA=363a4f&colorB=f5a97f)](https://zenodo.org/doi/10.5281/zenodo.5705258)
 [![Build Status](https://github.com/OlivierHnt/RadiiPolynomial.jl/workflows/CI/badge.svg)](https://github.com/OlivierHnt/RadiiPolynomial.jl/actions/workflows/ci.yml)
-</h1>
+
+</div>
 
 **RadiiPolynomial.jl** is a Julia package for computer-assisted proofs in dynamical systems.
 Given a numerical approximation of a solution, it computes a rigorous radius $r$ such that an exact solution exists, and is unique, within distance $r$ of the approximation.

@@ -45,7 +45,13 @@ end
 function Base.:/(a::Sequence{<:SequenceSpace}, b::Sequence{<:SequenceSpace})
     _isconstant(b) && return a / b[_findindex_constant(space(b))]
     T = promote_type(eltype(a), eltype(b))
-    return _trim_rounding(_resolve(s -> _grid_coefficients(/, s, T, a, b), union(desymmetrize(space(a)), desymmetrize(space(b))))[1])
+    return _trim_rounding(_resolve(s -> _grid_coefficients(/, s, T, a, b), _quotient_space(space(a), space(b)))[1])
+end
+
+_quotient_space(s₁::SequenceSpace, s₂::SequenceSpace) = union(desymmetrize(s₁), desymmetrize(s₂))
+function _quotient_space(s₁::SymmetricSpace, s₂::SymmetricSpace)
+    V = union(desymmetrize(s₁), desymmetrize(s₂))
+    return SymmetricSpace(V, _image_symmetry(/, V, symmetry(s₁), symmetry(s₂)))
 end
 Base.:/(a::Number, b::Sequence{<:SequenceSpace}) = lmul!(a, inv(b))
 

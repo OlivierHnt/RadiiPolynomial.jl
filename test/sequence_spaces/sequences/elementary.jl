@@ -98,17 +98,56 @@ end
             end
         end
 
-        @testset "SymmetricSpace: the full lattice by default, the symmetry on request" begin
-            seven = evensym(Fourier(4, 1.0))
-            ae = _el_seq(seven, 0 => 1.0, 1 => 0.1)
-            b_exp = exp(ae)
-            @test space(b_exp) isa Fourier
-            @test b_exp[1] ≈ b_exp[-1] atol=1e-12
-            @test b_exp[2] ≈ b_exp[-2] atol=1e-12
+        @testset "SymmetricSpace: the image of the group by default, another group on request" begin
+            F = Fourier(4, 1.0)
+            elem(θ, φ) = GroupElement(LatticeAut([1;;]), Cocycle(θ, [φ]))
+            small(s) = (a = symseq(s); a / (20 * sum(abs, coefficients(desym(a)))))
+            agrees(b, f, a) = isapprox(desym(b), project(f(desym(a)), desymmetrize(space(b))); atol = 1e-10)
+            full(f, a) = f(desym(a))
+            trivial = RadiiPolynomial._trivial_symmetry(Val(1))
 
+            # θ = 0 is kept by any f
+            for s ∈ (evensym(F), evensym(Taylor(4)), evensym(Chebyshev(4)), d4sym(Fourier(2, 1.0) ⊗ Fourier(2, 1.0))), f ∈ (exp, sin, pow ∘ (x -> 1 + x), inv ∘ (x -> 2 + x))
+                a = small(s)
+                b = f(a)
+                @test symmetry(space(b)) == symmetry(s)
+                @test agrees(b, f, a)
+            end
+
+            # θ = 1: kept by an odd f, sent to 0 by an even f, dropped otherwise
+            for (s, even) ∈ ((oddsym(F), evensym(F)), (oddsym(Taylor(5)), evensym(Taylor(5))), (oddsym(Chebyshev(5)), evensym(Chebyshev(5))),
+                             (SymmetricSpace(F, Group(elem(1//1, 1//1))), SymmetricSpace(F, Group(elem(0//1, 1//1)))))
+                a = small(s)
+                for (f, G) ∈ ((sin, symmetry(s)), (sinh, symmetry(s)), (cos, symmetry(even)), (cosh, symmetry(even)), (exp, trivial))
+                    b = f(a)
+                    @test symmetry(space(b)) == G
+                    @test agrees(b, f, a)
+                end
+                @test all(g -> isone(g.lattice_aut.matrix[1]) & iszero(g.cocycle.phase[1]) || isdropped(g, full(exp, a)), elements(symmetry(s)))
+            end
+
+            # inv sends θ to -θ: e^{-ix} + e^{3ix}/10
+            s₄ = SymmetricSpace(F, Group(elem(1//2, 1//2)))
+            a = _el_seq(s₄, -1 => 1.0 + 0.0im, 3 => 0.1 + 0.0im)
+            @test symmetry(space(inv(a))) == Group(elem(3//2, 1//2))
+            @test agrees(inv(a), inv, a)
+            @test symmetry(space(sin(a))) == Group(elem(1//1, 1//1)) # the square of the generator
+            @test isdropped(elem(1//2, 1//2), full(sin, a))
+
+            # quotient: the angles subtract
+            x, y = small(oddsym(F)), 2 + small(evensym(F))
+            @test symmetry(space(x / y)) == symmetry(oddsym(F))
+            @test symmetry(space(y / (1 + y))) == symmetry(evensym(F))
+            @test isapprox(desym(x / y), project(desym(x) / desym(y), desymmetrize(space(x / y))); atol = 1e-10)
+            @test space(x / desym(y)) isa Fourier
+
+            seven = evensym(F)
+            ae = _el_seq(seven, 0 => 1.0, 1 => 0.1)
+            b_exp = exp(desym(ae))
             b_even = Nonlinearity(exp)(ae; symmetry = symmetry(seven))
-            @test space(b_even) isa SymmetricSpace
+            @test b_even == exp(ae)
             @test b_even[1] ≈ b_exp[1] atol=1e-12
+            @test symmetry(space(Nonlinearity(exp)(ae; symmetry = trivial))) == trivial
             @test space(Nonlinearity(exp)(ae; codomain = desymmetrize(seven))) == desymmetrize(seven)
             @test_throws ArgumentError Nonlinearity(exp)(ae; codomain = seven, symmetry = symmetry(seven))
 
@@ -557,11 +596,23 @@ end
         @test_throws ProofError inv(InfiniteSequence(interval.(a), ℓ¹ν(1.001)); codomain = Chebyshev(8))
     end
 
-    @testset "InfiniteSequence: a symmetric input is read on the full lattice" begin
-        # 1 + 0.2cos(θ) + 0.04cos(2θ)
-        a = Sequence(evensym(Fourier(4, 1.0)), interval.([1.0, 0.1, 0.02, 0.0, 0.0]))
-        r = exp(InfiniteSequence(a, ℓ¹ν(1.2)))
-        @test in_interval(exp(1 + 0.2cos(0.3) + 0.04cos(0.6)), sequence(r)(interval(0.3)) + interval(-1, 1) * total_error(r))
+    @testset "InfiniteSequence: a symmetric input gives the image of its group" begin
+        F = Fourier(4, 1.0)
+        G_even, G_odd, trivial = symmetry(evensym(F)), symmetry(oddsym(F)), RadiiPolynomial._trivial_symmetry(Val(1))
+        function encloses(v, r)
+            e = interval(-1, 1) * total_error(r)
+            w = sequence(r)(interval(0.3)) + complex(e, e)
+            return in_interval(real(v), real(w)) & in_interval(imag(v), imag(w))
+        end
+        # 1 + 0.2cos(θ) + 0.04cos(2θ) and 2i(0.1sin(θ) + 0.02sin(2θ))
+        a = InfiniteSequence(Sequence(evensym(F), interval.([1.0, 0.1, 0.02, 0.0, 0.0])), ℓ¹ν(1.2))
+        b = InfiniteSequence(Sequence(oddsym(F), interval.(ComplexF64[0.1, 0.02, 0.0, 0.0])), ℓ¹ν(1.2))
+        va, vb = 1 + 0.2cos(0.3) + 0.04cos(0.6), 2im * (0.1sin(0.3) + 0.02sin(0.6))
+        for (r, G, v) ∈ ((exp(a), G_even, exp(va)), (inv(a), G_even, inv(va)), (sqrt(a), G_even, sqrt(va)), (cbrt(a), G_even, cbrt(va)),
+                         (sin(b), G_odd, sin(vb)), (cos(b), G_even, cos(vb)), (exp(b), trivial, exp(vb)), (b / a, G_odd, vb / va))
+            @test symmetry(space(r)) == G
+            @test encloses(v, r)
+        end
     end
 
     @testset "InfiniteSequence: the codomain is the space of the result" begin

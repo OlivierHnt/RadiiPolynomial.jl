@@ -9,8 +9,12 @@ of `poles` and of `branch_cut`.
 
 The order of the result is resolved adaptively: `f ∘ a` is computed on spaces of
 doubling order until its coefficients reach the rounding level. The keyword
-`codomain` fixes the space of the result instead; on a `Sequence`, the keyword
-`symmetry` resolves the order within the symmetric space of that group.
+`codomain` fixes the space of the result instead.
+
+On a `Sequence` in a [`SymmetricSpace`](@ref), the result keeps the elements of
+the group with a zero angle, and all of them, with their angle mapped, when `f`
+is `inv` or a known odd or even function. The keyword `symmetry` gives the group
+of the result instead.
 """
 struct Nonlinearity{U<:Function,T<:RealOrComplexI,S<:RealOrComplexI}
     f          :: U
@@ -84,7 +88,9 @@ function (nl::Nonlinearity)(a::InfiniteSequence; codomain::Union{Nothing,Sequenc
         finite_error = finite_err + pert,
         tail_error   = tail_err + pert,
         total_error  = total_err)
-    return codomain === nothing ? b : recenter(b, codomain)
+    codomain === nothing || return recenter(b, codomain)
+    s = _output_space(nl.f, space(a), nothing)
+    return s isa SymmetricSpace ? recenter(b, oforder(s, _invariant_order(s, Tuple(order(space(c)))))) : b
 end
 
 # radius ρ > ε of the disc on which the input error is bounded. The first ε + 2⁻ʲ within which f is analytic

@@ -42,8 +42,19 @@ function _resolve(evaluate, s::SequenceSpace)
         small = sqrt(eps(one(magnitude))) * magnitude
         done = (tails .≤ _rounding_floor(coefficients(c))) .| ((tails .> tails_prev ./ 4) .& (tails .≤ small)) .| (N .≥ 2^12)
         (all(done) || prod(N .+ 1) > 2^18) && return c, d
-        N = ifelse.(done, N, 2 .* N)
+        N = _invariant_order(s, ifelse.(done, N, 2 .* N))
         tails_prev = tails
+    end
+end
+
+# directions exchanged by the group share their order
+_invariant_order(::SequenceSpace, N::Tuple) = N
+function _invariant_order(s::SymmetricSpace, N::NTuple{D,Int}) where {D}
+    mixed(i, j) = any(g -> !iszero(g.lattice_aut.matrix[i,j]), elements(symmetry(s)))
+    while true
+        M = ntuple(i -> maximum(j -> ifelse(mixed(i, j), N[j], N[i]), 1:D), Val(D))
+        M == N && return N
+        N = M
     end
 end
 
@@ -54,17 +65,29 @@ function _tails(c::Sequence)
     return ntuple(i -> maximum(k -> ifelse(abs(Tuple(k)[i]) > N[i] ÷ 2, m(k), zero(m(k))), indices(space(c))), length(N))
 end
 
-# space of f ∘ a: the full lattice, or the symmetric space of a group
-_output_space(s::SequenceSpace, ::Nothing) = desymmetrize(s)
-_output_space(s::SequenceSpace, G) = SymmetricSpace(desymmetrize(s), G)
+# space of f ∘ a: by default the image of the group of a
+_output_space(_, s::SequenceSpace, ::Nothing) = s
+_output_space(f, s::SymmetricSpace, ::Nothing) = SymmetricSpace(desymmetrize(s), _image_symmetry(f, desymmetrize(s), symmetry(s)))
+_output_space(_, s::SequenceSpace, G) = SymmetricSpace(desymmetrize(s), G)
+
+# f ∘ (g·a) = g′·(f ∘ a) with g′ = (β, θ′, φ) when f(e^{iπθ} z) = e^{iπθ′} f(z)
+function _image(f::Function, ::NoSymSpace, g::GroupElement)
+    θ′ = _image_angle(f, g.cocycle.angle)
+    return isnothing(θ′) ? nothing : GroupElement(g.lattice_aut, Cocycle(θ′, g.cocycle.phase))
+end
+
+_image_angle(_, θ::Rational{Int}) = iszero(θ) ? θ : nothing
+_image_angle(::typeof(inv), θ::Rational{Int}) = -θ
+_image_angle(::Union{typeof(sin),typeof(sinh),typeof(tan),typeof(tanh)}, θ::Rational{Int}) = isinteger(θ) ? θ : nothing # odd
+_image_angle(::Union{typeof(cos),typeof(cosh)}, θ::Rational{Int}) = isinteger(θ) ? zero(θ) : nothing # even
 
 # f ∘ a in `codomain`, or with its order resolved
 function _apply(f, a::Sequence{<:SequenceSpace}, codomain, symmetry)
     (codomain === nothing) | (symmetry === nothing) || return throw(ArgumentError("a codomain fixes the symmetry: give either a codomain or a symmetry"))
-    _isconstant(a) && return _at_value(f, a, something(codomain, _output_space(space(a), symmetry)))
+    _isconstant(a) && return _at_value(f, a, something(codomain, _output_space(f, space(a), symmetry)))
     T = _image_eltype(f, eltype(a))
     evaluate(s) = _grid_coefficients(f, s, T, a)
-    return codomain === nothing ? _trim_rounding(_resolve(evaluate, _output_space(space(a), symmetry))[1]) : evaluate(codomain)
+    return codomain === nothing ? _trim_rounding(_resolve(evaluate, _output_space(f, space(a), symmetry))[1]) : evaluate(codomain)
 end
 
 # a constant input gives the constant f(a₀)
@@ -82,4 +105,4 @@ function _at_value(f, a::Sequence, s::SequenceSpace)
     return c
 end
 _at_value(f, a::InfiniteSequence, codomain) =
-    InfiniteSequence(_at_value(f, sequence(a), something(codomain, _output_space(space(a), nothing))), banachspace(a))
+    InfiniteSequence(_at_value(f, sequence(a), something(codomain, _output_space(f, space(a), nothing))), banachspace(a))

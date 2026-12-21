@@ -81,7 +81,8 @@ end
 # the coefficients before the noise
 function _trim(c::Sequence, noise::NoiseLevel)
     s = space(c)
-    return noise.index == Tuple(order(s)) ? c : project(c, oforder(s, noise.index))
+    N = _invariant_order(s, noise.index)
+    return N == Tuple(order(s)) ? c : project(c, oforder(s, N))
 end
 
 

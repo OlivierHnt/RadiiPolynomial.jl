@@ -53,7 +53,8 @@ A complete walkthrough of this example is given in [The logistic equation](@ref)
 - [The radii polynomial approach](radii_polynomial_approach.md): the theorem and the five steps every validation follows. Start here if the method is new to you.
 - [Getting started](getting_started/first_validation.md): four short pages, from a cube root to an infinite-dimensional problem.
 - [Examples](examples/index_examples.md): steady states, periodic orbits, branches through folds, regions of parameter space.
-- [Manual](manual/vector_spaces.md): reference for spaces, sequences, operators and norms.
+- [How to](howto/index.md): from choosing a basis to imposing a symmetry.
+- [API reference](manual/vector_spaces.md): the docstrings of spaces, sequences, operators and norms.
 
 ```@raw html
 </div>

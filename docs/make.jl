@@ -14,6 +14,24 @@ const PAGES = [
         "getting_started/cubic_root_cont.md",
         "getting_started/logistic_equation.md"
     ],
+    "How to" => [
+        "Overview" => "howto/index.md",
+        "howto/spaces.md",
+        # a pair is one entry: the sequence page is listed, the operator page is reached by the switch
+        "Build sequences and matrices" => "howto/sequences.md",
+        hide("howto/matrices.md"),
+        "Compute a norm" => "howto/norms.md",
+        hide("howto/opnorm.md"),
+        "Carry an error" => "howto/infinite_sequence.md",
+        hide("howto/infinite_linear_operator.md"),
+        "Multiply" => "howto/product.md",
+        hide("howto/multiplication.md"),
+        "howto/analytic_functions.md",
+        "howto/division_roots.md",
+        "howto/special_operators.md",
+        "howto/calculus.md",
+        "howto/symmetry.md"
+    ],
     "Examples" => [
         "examples/index_examples.md",
         "Steady states" => [
@@ -29,7 +47,7 @@ const PAGES = [
             "examples/continuation/cahn_hilliard_cont.md"
         ]
     ],
-    "Manual" => [
+    "API reference" => [
         "manual/vector_spaces.md",
         "manual/sequences.md",
         "manual/linear_operators.md",
@@ -43,7 +61,7 @@ makedocs(;
     authors = "Olivier Hénot",
     sitename = "RadiiPolynomial.jl",
     format = Documenter.HTML(;
-        assets = ["assets/favicon.ico", "assets/radiipolynomial.css"],
+        assets = ["assets/favicon.ico", "assets/radiipolynomial.css", "assets/howto_pairs.js"],
         prettyurls = get(ENV, "CI", "false") == "true",
         canonical = "https://olivierhnt.github.io/RadiiPolynomial.jl",
         collapselevel = 1,

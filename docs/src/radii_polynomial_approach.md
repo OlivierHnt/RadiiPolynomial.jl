@@ -99,7 +99,7 @@ In particular, the *arithmetic changes as one descends in the steps*: nothing ri
 
 Choose the Banach space ``\mathscr{X}`` and the fixed-point problem ``G(u) = u``, so that the solutions are the isolated fixed points of ``G``.
 
-In the library, ``\mathscr{X}`` is built by combining a formal basis (a [vector space](manual/vector_spaces.md) such as `Taylor`, `Fourier` or `Chebyshev`) with a norm and weight, forming a [Banach space](manual/norms.md).
+In the library, ``\mathscr{X}`` is built by combining a formal basis (a [vector space](howto/spaces.md) such as `Taylor`, `Fourier` or `Chebyshev`) with a norm and weight, forming a [Banach space](howto/norms.md).
 
 Choosing ``G`` is part of the same decision.
 A robust strategy, which we follow henceforth, is to consider a quasi-Newton operator ``G(u) = u - AF(u)``, where the solution is viewed as an isolated zero of ``F``.
@@ -113,8 +113,8 @@ Generally, however, ``A`` is built such that this property is a direct consequen
 
 Translate the oracle in the approximate zero ``\num`` of ``F`` with [`newton`](@ref), then build the approximate inverse ``A`` of ``DF(\num)``.
 
-The approximate zero and the finite truncation of ``F(\num)`` are [sequences](manual/sequences.md); the truncation of ``DF(\num)`` is a [linear operator](manual/linear_operators.md).
-To implement ``F`` and ``DF`` there is a suite of [special operators](manual/special_operators.md) (derivative, integral, evaluation, multiplication) and the truncation of ``\mathscr{X}`` is materialized by [`Projection`](@ref).
+The approximate zero and the finite truncation of ``F(\num)`` are [sequences](howto/sequences.md); the truncation of ``DF(\num)`` is a [linear operator](howto/matrices.md).
+To implement ``F`` and ``DF`` there is a suite of [special operators](howto/special_operators.md) (derivative, integral, evaluation, multiplication) and the truncation of ``\mathscr{X}`` is materialized by [`Projection`](@ref).
 
 ### Step 3: Bounds
 

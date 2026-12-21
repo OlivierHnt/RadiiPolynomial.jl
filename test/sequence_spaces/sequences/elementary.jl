@@ -185,7 +185,7 @@ end
             @test inf(total_error(r)) ≥ 0
             @test isfinite(sup(total_error(r)))
             @test in_interval(op(1.02), ball(r))
-            @test RadiiPolynomial._isguaranteed(r)
+            @test _isguaranteed(r)
         end
         @test in_interval(1.0, ball(a / a))
 
@@ -196,13 +196,13 @@ end
 
         z = complex(interval(0.0))
         ac = InfiniteSequence(Sequence(Taylor(3), [complex(interval(1.2), interval(0.05)), complex(interval(0.05)), z, z]), ℓ¹ν(1.3))
-        @test RadiiPolynomial._isguaranteed(sqrt(ac))
+        @test _isguaranteed(sqrt(ac))
 
         # sharp constant gives ≈ 0.0746, a weaker one ≈ 0.0761
         r = cbrt(InfiniteSequence(sequence(a), ℓ¹ν(1.2); total_error = interval(0.2)))
         @test sup(total_error(r)) < 0.0755
         @test in_interval(cbrt(1.02), ball(r))
-        @test RadiiPolynomial._isguaranteed(r)
+        @test _isguaranteed(r)
     end
 
     @testset "InfiniteSequence: exp on Fourier" begin
@@ -298,7 +298,7 @@ end
         @test isequal_interval(errors[1], errors[2]) && isequal_interval(errors[2], errors[3])
         aT = InfiniteSequence(Sequence(Taylor(3), interval.([1.0, 0.1, 0.01, 0.001])), ℓ¹ν(1.0))
         for f ∈ entire
-            @test RadiiPolynomial._isguaranteed(f(aT))
+            @test _isguaranteed(f(aT))
         end
 
         # h: slowly decaying, of ℓ¹ norm ε; reference on a large space
@@ -350,7 +350,7 @@ end
         @test isfinite(total_error(r))
         @test total_error(r) ≥ 0
         @test eltype(r) === Float64
-        @test !RadiiPolynomial._isguaranteed(r)
+        @test !_isguaranteed(r)
         @test sequence(r)(0.1) ≈ exp(seq(0.1))
 
         r_err = exp(InfiniteSequence(seq, Xf; total_error = 1e-8))
@@ -570,8 +570,8 @@ end
         # a Float64 factor drops the guarantee
         ng = InfiniteSequence(Sequence(Chebyshev(1), [interval(2.0) * 1.0, interval(0.25)]), X)
         for F ∈ (inv, sqrt, cbrt, y -> y / (y + interval(1.0)), y -> x / y)
-            @test RadiiPolynomial._isguaranteed(F(x))
-            @test !RadiiPolynomial._isguaranteed(F(ng))
+            @test _isguaranteed(F(x))
+            @test !_isguaranteed(F(ng))
             @test !isguaranteed(total_error(F(ng)))
         end
         # Bs / Bs = 1 is far smoother than 1 / Bs

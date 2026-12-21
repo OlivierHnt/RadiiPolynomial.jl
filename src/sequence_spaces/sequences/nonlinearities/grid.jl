@@ -1,8 +1,6 @@
 _maybe_interval(::Type, a) = a
 _maybe_interval(::Type{<:RealOrComplexI}, a) = interval(a)
 
-_isguaranteed(a::InfiniteSequence) = all(isguaranteed, sequence(a)) & isguaranteed(sequence_norm(a)) & isguaranteed(finite_error(a)) & isguaranteed(tail_error(a)) & isguaranteed(total_error(a))
-
 _mag(x::Union{Interval,Complex{<:Interval}}) = mag(x)
 _mag(x) = abs(x)
 

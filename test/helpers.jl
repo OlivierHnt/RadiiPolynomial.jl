@@ -91,3 +91,6 @@ function test_image_symmetry(A, a; dropped = ())
     end
     return nothing
 end
+
+_isguaranteed(a::InfiniteSequence) = all(isguaranteed, sequence(a)) & isguaranteed(sequence_norm(a)) & isguaranteed(finite_error(a)) &
+    isguaranteed(tail_error(a)) & isguaranteed(total_error(a))

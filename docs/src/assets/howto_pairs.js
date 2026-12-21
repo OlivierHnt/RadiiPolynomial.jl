@@ -40,18 +40,35 @@
   }
   // "Choose the space" and "Choose the spaces" are the same section
   function title(h) { return h.tagName + ":" + h.textContent.trim().toLowerCase().replace(/s\b/g, ""); }
+  // The heights are those of the page without the space added by `pad`: that space is
+  // subtracted and not removed, so that measuring does not change the page.
   function measure() {
-    var hs = headings(), page = document.getElementById("documenter-page");
-    hs.forEach(function (h) { h.style.paddingTop = ""; });
+    var hs = headings();
     var top0 = hs.length ? hs[0].getBoundingClientRect().top : 0; // heights from the title
+    var added = 0;
     return {
       titles: hs.map(title),
-      tops: hs.map(function (h) { return h.getBoundingClientRect().top - top0; }),
-      height: page.scrollHeight
+      tops: hs.map(function (h) {
+        var top = h.getBoundingClientRect().top - top0 - added;
+        added += parseFloat(h.style.paddingTop) || 0;
+        return top;
+      })
     };
   }
   function pad(pads) {
-    headings().forEach(function (h, i) { h.style.paddingTop = pads[i] ? pads[i] + "px" : ""; });
+    headings().forEach(function (h, i) {
+      var p = pads[i] ? Math.round(pads[i]) + "px" : "";
+      if (h.style.paddingTop !== p) h.style.paddingTop = p;
+    });
+  }
+  // The page keeps changing height after it is loaded (mathematics, fonts, line numbers of the
+  // code, a block that is unfolded): `f` is called again each time, at most every 100 ms.
+  function watch(el, f) {
+    var timer = null;
+    function later() { clearTimeout(timer); timer = setTimeout(f, 100); }
+    if (window.ResizeObserver) new ResizeObserver(later).observe(el);
+    window.addEventListener("resize", later);
+    window.addEventListener("load", function () { setTimeout(f, 300); setTimeout(f, 1500); });
   }
 
   // The theme is a choice kept in `localStorage`, which a frame opened from `file://` cannot
@@ -91,8 +108,8 @@
       if (e.data.rp === "report") report();
       if (e.data.rp === "theme") { setTheme(e.data.theme); setTimeout(report, 100); }
     });
-    window.addEventListener("load", function () { setTimeout(report, 300); });
-    window.addEventListener("resize", function () { setTimeout(report, 100); });
+    function ready() { watch(document.getElementById("documenter-page"), report); report(); }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready); else ready();
     return;
   }
 
@@ -159,11 +176,8 @@
       if (e.data.rp === "measure") align(e.data.data);
       if (e.data.rp === "height") frame.style.height = (e.data.height + 16) + "px";
     });
-    var timer = null;
-    window.addEventListener("resize", function () {
-      if (!frame) return;
-      clearTimeout(timer);
-      timer = setTimeout(function () { frame.contentWindow.postMessage({ rp: "report" }, "*"); }, 200);
+    watch(own, function () {
+      if (frame && frame.contentWindow && mode) frame.contentWindow.postMessage({ rp: "report" }, "*");
     });
 
     // changing the theme rewrites the classes of the page: put ours back and tell the frame
@@ -184,6 +198,7 @@
         other.className = "rp-pane " + (isSeq ? "rp-pane-op" : "rp-pane-seq");
         frame = document.createElement("iframe");
         frame.title = isSeq ? "Operator page" : "Sequence page";
+        frame.setAttribute("scrolling", "no"); // the frame is as high as its page: the window scrolls
         frame.src = url(isSeq ? pair[1] : pair[0], true) + "&rp-theme=" + (getTheme() || "");
         frame.addEventListener("load", function () {
           setTimeout(function () { frame.contentWindow.postMessage({ rp: "report" }, "*"); }, 1000);

@@ -141,4 +141,81 @@ end
         @test eltype(project(Multiplication(a), c, Fourier(4, 1.0))) == ComplexF64
         @test eltype(project(Multiplication(Sequence(ℱ, [1, 2, 3, 4, 5])), ℱ, Fourier(4, 1.0), Int)) == Int
     end
+
+    @testset "InfiniteSequence" begin
+        ν, e = interval(2.0), interval(1e-3)
+        X = Ell1(GeometricWeight(ν))
+        ā = Sequence(Taylor(2), interval.([1.0, 0.5, 0.25]))
+        a = InfiniteSequence(ā, X; total_error = e)
+        ℳ = Multiplication(a)
+
+        @test sequence(ℳ) === a
+        @test eltype(ℳ) == eltype(typeof(ℳ)) == Interval{Float64}
+        @test sequence(ℳ * ℳ + 2ℳ - ℳ^2 + I) isa InfiniteSequence
+        @test isequal_interval(total_error(ℳ * ā), total_error(a * ā))
+
+        @test isequal_interval(opnorm(ℳ, X), norm(a))
+        @test isequal_interval(opnorm(InfiniteLinearOperator(ℳ, X)), norm(a))
+        @test_throws DomainError opnorm(ℳ, Ell1(GeometricWeight(interval(3.0))))
+
+        C = project(ℳ, Taylor(4), Taylor(4))
+        @test all(isthinzero, C[i,j] for i ∈ 0:4, j ∈ 0:4 if j > i)
+        @test all(isequal_interval(C[i,j], ā[i-j] + interval(-e, e) / ν^(i-j)) for i ∈ 0:4, j ∈ 0:4 if 0 ≤ i-j ≤ 2)
+        @test all(isequal_interval(C[i,j], interval(-e, e) / ν^(i-j)) for i ∈ 0:4, j ∈ 0:4 if i-j > 2)
+
+        # tail error only: the stored coefficients are exact
+        C = project(Multiplication(InfiniteSequence(ā, X; tail_error = e)), Taylor(4), Taylor(4))
+        @test C[0:2,0:2] == coefficients(project(Multiplication(ā), Taylor(2), Taylor(2)))
+        @test isequal_interval(C[4,0], interval(-e, e) / ν^4)
+
+        # each perturbation δ = ± e/w_k e_k, of norm e, is enclosed
+        Gp = Group(GroupElement(LatticeAut([-1;;]), Cocycle(0//1, Rational{Int}[1//2])))
+        sym(s) = SymmetricSpace(s, Gp)
+        spaces = [(Taylor(1), Taylor(3), Taylor(4)), (Chebyshev(1), Chebyshev(2), Chebyshev(3)),
+            (Fourier(1, 1.0), Fourier(2, 1.0), Fourier(3, 1.0)), (sym(Fourier(1, 1.0)), sym(Fourier(2, 1.0)), sym(Fourier(3, 1.0))),
+            (sym(Fourier(1, 1.0)), sym(Fourier(2, 1.0)), Fourier(3, 1.0)), (sym(Fourier(1, 1.0)), Fourier(2, 1.0), sym(Fourier(3, 1.0))),
+            (Taylor(1) ⊗ Chebyshev(1), Taylor(2) ⊗ Chebyshev(1), Taylor(2) ⊗ Chebyshev(2))]
+        @testset "$s" for (s, dom, codom) ∈ spaces
+            Y = s isa TensorSpace ? Ell1() : X
+            b̄ = Sequence(s, interval.(ComplexF64[1 / (1 + k) for k ∈ 1:dimension(s)]))
+            C = project(Multiplication(InfiniteSequence(b̄, Y; total_error = e)), dom, codom)
+            big = RadiiPolynomial.oforder(s, order(dom) .+ order(codom))
+            for k ∈ indices(big), σ ∈ (1, -1, im)
+                δ = zeros(eltype(b̄), big)
+                δ[k] = σ
+                δ = δ * (e / norm(δ, Y))
+                D = project(Multiplication(b̄ + δ), dom, codom)
+                @test all(issubset_interval.(coefficients(D), coefficients(C)))
+            end
+        end
+
+        # with a tail, the codomain is undefined, and so is the domain except for Taylor
+        𝒯, Π = Taylor(3), Projection(Taylor(3))
+        @test codomain(ℳ, 𝒯) == UndefSpace()
+        @test domain(ℳ, 𝒯) == 𝒯
+        @test ℳ * Π isa ComposedOperator
+        # up to the rounding of the product with the projection
+        same(A, B) = (domain(A) == domain(B)) & (codomain(A) == codomain(B)) & all(issubset_interval.(coefficients(B), coefficients(A))) &
+            (inf.(coefficients(A)) ≈ inf.(coefficients(B))) & (sup.(coefficients(A)) ≈ sup.(coefficients(B)))
+        @test all(A -> same(A, project(ℳ, 𝒯, 𝒯)), (Π * ℳ, Π * (ℳ * Π), Π * ℳ * Π, Π * InfiniteLinearOperator(ℳ, X) * Π))
+        @test sup(total_error(InfiniteLinearOperator(ℳ, X) * a)) ≈ sup(total_error(a * a))
+        ℱ = Fourier(2, 1.0)
+        Πℱ = Projection(ℱ)
+        𝒩 = Multiplication(InfiniteSequence(Sequence(Fourier(1, 1.0), interval.([0.5, 1.0, 0.5])), X; total_error = e))
+        @test codomain(𝒩, ℱ) == domain(𝒩, ℱ) == UndefSpace()
+        @test domain(Multiplication(InfiniteSequence(Sequence(Taylor(1) ⊗ Fourier(1, 1.0), interval.(ones(6))), Ell1(); total_error = e)), Taylor(1) ⊗ ℱ) == UndefSpace()
+        @test 𝒩 * Πℱ isa ComposedOperator
+        @test Πℱ * 𝒩 isa ComposedOperator
+        @test all(A -> same(A, project(𝒩, ℱ, ℱ)), (Πℱ * 𝒩 * Πℱ, Πℱ * (𝒩 * Πℱ)))
+        @test 𝒩 ∘ 𝒩 isa Multiplication
+        @test same(project(𝒩 ∘ 𝒩, ℱ, ℱ), project(𝒩 * 𝒩, ℱ, ℱ))
+        # without a tail, as for a `Sequence`
+        𝒩₀ = Multiplication(InfiniteSequence(sequence(sequence(𝒩)), X; finite_error = e))
+        @test codomain(𝒩₀, ℱ) == domain(𝒩₀, ℱ) == Fourier(3, 1.0)
+        @test same(𝒩₀ * Πℱ, project(𝒩₀, ℱ, Fourier(3, 1.0)))
+
+        # without intervals, the error is dropped
+        b = InfiniteSequence(Sequence(Taylor(1), [1.0, 0.5]), Ell1(); total_error = 0.1)
+        @test project(Multiplication(b), Taylor(2), Taylor(2)) == project(Multiplication(sequence(b)), Taylor(2), Taylor(2))
+    end
 end

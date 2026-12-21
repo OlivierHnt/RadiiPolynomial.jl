@@ -1,22 +1,24 @@
 """
-    Multiplication{T<:Sequence{<:SequenceSpace}} <: AbstractLinearOperator
+    Multiplication{T<:Union{Sequence{<:SequenceSpace},InfiniteSequence}} <: AbstractLinearOperator
 
-Multiplication operator associated with a given [`Sequence`](@ref).
+Multiplication operator associated with a given [`Sequence`](@ref) or
+[`InfiniteSequence`](@ref).
 
 Field:
 - `sequence :: T`
 
-Constructor:
+Constructors:
 - `Multiplication(::Sequence{<:SequenceSpace})`
+- `Multiplication(::InfiniteSequence)`
 """
-struct Multiplication{T<:Sequence{<:SequenceSpace}} <: AbstractLinearOperator
+struct Multiplication{T<:Union{Sequence{<:SequenceSpace},InfiniteSequence}} <: AbstractLinearOperator
     sequence :: T
 end
 
 sequence(ℳ::Multiplication) = ℳ.sequence
 
 Base.eltype(ℳ::Multiplication) = eltype(sequence(ℳ))
-Base.eltype(::Type{Multiplication{T}}) where {T<:Sequence{<:SequenceSpace}} = eltype(T)
+Base.eltype(::Type{Multiplication{T}}) where {T<:Union{Sequence{<:SequenceSpace},InfiniteSequence}} = eltype(T)
 
 IntervalArithmetic.interval(::Type{T}, ℳ::Multiplication) where {T<:IntervalArithmetic.NumTypes} = Multiplication(IntervalArithmetic.interval(T, sequence(ℳ)))
 IntervalArithmetic.interval(ℳ::Multiplication) = Multiplication(interval(sequence(ℳ)))
@@ -59,13 +61,29 @@ function _domain(::typeof(*), s::SymmetricSpace, s_prod::SymmetricSpace)
 end
 codomain(ℳ::Multiplication, s::SequenceSpace) = codomain(*, space(sequence(ℳ)), s)
 
+# a tail leaves no finite codomain, and a finite domain only for Taylor
+_hastail(a::InfiniteSequence) = !_safe_iszero(tail_error(a))
+_istaylor(::Taylor) = true
+_istaylor(::BaseSpace) = false
+_istaylor(s::TensorSpace) = all(_istaylor, spaces(s))
+_istaylor(s::SymmetricSpace) = _istaylor(desymmetrize(s))
+
+function codomain(ℳ::Multiplication{<:InfiniteSequence}, s::SequenceSpace)
+    a = sequence(ℳ)
+    return _hastail(a) ? UndefSpace() : codomain(*, space(a), s)
+end
+function domain(ℳ::Multiplication{<:InfiniteSequence}, s::SequenceSpace)
+    a = sequence(ℳ)
+    return _hastail(a) & !_istaylor(s) ? UndefSpace() : _domain(*, space(a), s)
+end
+
 _coeftype(ℳ::Multiplication, ::SequenceSpace, ::Type{T}) where {T} =
     promote_type(eltype(sequence(ℳ)), T)
 _coeftype(ℳ::Multiplication, s::SymmetricSpace, ::Type{T}) where {T} =
     _symtype(symmetry(s), _coeftype(ℳ, desymmetrize(s), T))
-_coeftype(ℳ::Multiplication{<:Sequence{<:SymmetricSpace}}, ::SequenceSpace, ::Type{T}) where {T} =
+_coeftype(ℳ::Multiplication{<:Union{Sequence{<:SymmetricSpace},InfiniteSequence{<:SymmetricSpace}}}, ::SequenceSpace, ::Type{T}) where {T} =
     _symtype(symmetry(space(sequence(ℳ))), promote_type(eltype(sequence(ℳ)), T))
-_coeftype(ℳ::Multiplication{<:Sequence{<:SymmetricSpace}}, s::SymmetricSpace, ::Type{T}) where {T} = # needed to resolve method ambiguity
+_coeftype(ℳ::Multiplication{<:Union{Sequence{<:SymmetricSpace},InfiniteSequence{<:SymmetricSpace}}}, s::SymmetricSpace, ::Type{T}) where {T} = # needed to resolve method ambiguity
     _symtype(symmetry(s), _coeftype(ℳ, desymmetrize(s), T))
 
 #
@@ -97,6 +115,13 @@ function _project!(C::LinearOperator{<:SequenceSpace,<:SequenceSpace}, ℳ::Mult
         end
     end
     return C
+end
+
+# the projection reads `a` up to the sum of the orders
+function _project!(C::LinearOperator{<:SequenceSpace,<:SequenceSpace}, ℳ::Multiplication{<:InfiniteSequence})
+    a = sequence(ℳ)
+    n = order(desymmetrize(domain(C))) .+ order(desymmetrize(codomain(C)))
+    return _project!(C, Multiplication(project(a, oforder(space(a), n), _coeftype(ℳ, domain(C), eltype(C)))))
 end
 
 # Tensor space

@@ -526,10 +526,19 @@ Base.:∘(A::AbstractLinearOperator, B::AbstractLinearOperator) = ComposedOperat
 Base.:∘(A::AbstractLinearOperator, J::UniformScaling) = ComposedOperator(A, UniformScalingOperator(J))
 Base.:∘(J::UniformScaling, A::AbstractLinearOperator) = ComposedOperator(UniformScalingOperator(J), A)
 
-domain(A::ComposedOperator, s::VectorSpace) = domain(A.inner, domain(A.outer, s))
+# a projection truncates to its space
+function domain(A::ComposedOperator, s::VectorSpace)
+    mid = domain(A.outer, s)
+    mid isa UndefSpace && A.inner isa Projection && return domain(A.inner)
+    return domain(A.inner, mid)
+end
 domain(::ComposedOperator, ::UndefSpace) = UndefSpace() # needed to resolve method ambiguity
 
-codomain(A::ComposedOperator, s::VectorSpace) = codomain(A.outer, codomain(A.inner, s))
+function codomain(A::ComposedOperator, s::VectorSpace)
+    mid = codomain(A.inner, s)
+    mid isa UndefSpace && A.outer isa Projection && return codomain(A.outer)
+    return codomain(A.outer, mid)
+end
 codomain(::ComposedOperator, ::UndefSpace) = UndefSpace() # needed to resolve method ambiguity
 
 function _coeftype(S::ComposedOperator, s::VectorSpace, ::Type{T}) where {T}

@@ -62,6 +62,8 @@ _enclose(c::Sequence{<:SequenceSpace}, finite_error::Real, tail_error::Real, tot
     _infinite_sequence(c, finite_error, tail_error, total_error, X)
 _enclose(c::Sequence{ScalarSpace}, ::Real, ::Real, total_error::Real, ::BanachSpace) =
     Sequence(space(c), [interval(c[1], total_error; format = :midpoint)])
+_enclose(c::InfiniteSequence, finite_error::Real, tail_error::Real, total_error::Real, X::BanachSpace) =
+    c + _infinite_sequence(zero(sequence(c)), finite_error, tail_error, total_error, X)
 
 mul!(c::Sequence, A::LinearOperator, b::AbstractSequence, α::Number, β::Number) =
     mul!(c, A, project(b, domain(A)), α, β)

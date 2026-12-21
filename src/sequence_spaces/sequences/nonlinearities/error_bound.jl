@@ -190,13 +190,38 @@ function _perturbation_constant(f, a::Sequence, ρ, ν, μ::AbstractVector)
 end
 
 # contour constant of f within ρ of the image of a, carried from ν̄ to the norm at ν
-_perturbation_constant(f, a::Sequence, ρ, ν, ν̄::Tuple, circle_points = 2^5) =
-    maximum(map(z -> maximum(μ -> _contour(f, a + z, μ), _polyannulus_corners(space(a), ν̄)), _circle(eltype(a), ρ, circle_points))) *
-        prod((ν̄ .+ ν) ./ (ν̄ .- ν)) # `map`: a `maximum` nested in another is not inferred
+function _perturbation_constant(f, a::Sequence, ρ, ν, ν̄::Tuple, circle_points = 2^5)
+    sz = _oversampled_fft_size(space(a))
+    contour(z, refined) = maximum(μ -> refined ? _contour(f, a + z, μ) : _contour_mean(f, a + z, μ, sz), _polyannulus_corners(space(a), ν̄))
+    return _circle_maximum(contour, eltype(a), ρ, circle_points) * prod((ν̄ .+ ν) ./ (ν̄ .- ν))
+end
 
-# circle of radius ρ: enclosed in intervals, sampled in floating point
-_circle(::Type{<:RealOrComplexI}, ρ, _) = (ρ * cispi(interval(IntervalArithmetic.numtype(ρ), -1, 1)),)
-_circle(::Type, ρ, n) = (_mag(ρ) * cispi(2j / n) for j ∈ 0:n-1)
+_circle_maximum(g, ::Type, ρ, n) = maximum(map(j -> g(_mag(ρ) * cispi(2j / n), true), 0:n-1)) # `map`: a `maximum` nested in another is not inferred
+
+# intervals: one box around the circle is too wide near a singularity
+function _circle_maximum(g, ::Type{<:RealOrComplexI}, ρ, n)
+    arcs = [interval(IntervalArithmetic.numtype(ρ), -1, 1)]
+    vals = [g(ρ * cispi(arcs[1]), false)]
+    settled = [false]
+    while length(arcs) < n
+        i = argmax(i -> (_upper(vals[i]), diam(arcs[i])), eachindex(arcs)) # the widest of the largest
+        settled[i] && break
+        θ₁, θ₂ = bisect(arcs[i])
+        v₁, v₂ = g(ρ * cispi(θ₁), false), g(ρ * cispi(θ₂), false)
+        s = 2 * max(_upper(v₁), _upper(v₂)) > _upper(vals[i]) # halving no longer halves the value
+        arcs[i], vals[i], settled[i] = θ₁, v₁, s
+        push!(arcs, θ₂); push!(vals, v₂); push!(settled, s)
+    end
+    # the largest values, with the arcs of a halved
+    refined = fill(false, length(arcs))
+    while true
+        i = argmax(map(_upper, vals))
+        refined[i] && return vals[i]
+        vals[i], refined[i] = g(ρ * cispi(arcs[i]), true), true
+    end
+end
+
+_upper(x) = (u = sup(x); isnan(u) ? oftype(u, Inf) : u)
 
 # radii of the contours: ν and 1/ν in a Fourier direction, bounding the positive and the negative modes.
 # In a Taylor direction there is no negative mode, and in a Chebyshev direction the function is

@@ -243,6 +243,13 @@ end
         @test corners(Taylor(1) ⊗ Fourier(1, 1.0) ⊗ Chebyshev(1), (2.0, 4.0, 8.0)) == Set([(2.0, 4.0, 8.0), (2.0, 0.25, 8.0)])
     end
 
+    @testset "InfiniteSequence: the input error stays finite near a pole" begin
+        p = interval(9.65)
+        f = Nonlinearity(z -> (exact(1) - (p - exact(1)) * z^p) / (exact(1) + z^p)^exact(2), [cispi(interval(2k + 1) / p) for k ∈ -5:4], interval(-Inf, 0))
+        a = InfiniteSequence(Sequence(Fourier(1, interval(1.0)), interval.([0.005, 1.0, 0.005])), ℓ¹ν(1.0); total_error = interval(1e-8))
+        @test sup(total_error(f(a))) < 1e-7
+    end
+
     @testset "InfiniteSequence: poles and branch cut" begin
         seq = interval.(_el_seq(𝒯, 0 => 1.0, 1 => 0.01))
 

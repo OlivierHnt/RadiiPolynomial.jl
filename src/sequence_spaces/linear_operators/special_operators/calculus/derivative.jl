@@ -498,27 +498,17 @@ function _geom_kfact_sup(ν, α::Int, N::Int)
         k += 1
         term_coef = term_coef * exact(k) / exact(k - α)
     end
-    f_k = term_coef / ν ^ exact(k)
-    cur_max = f_k
-    f_prev = f_k
-    # f(k) = k!/(k-α)! · ν^{-k} has peak at k* = (ν*α-ν+1)/(ν-1),
-    # so past an upper bound on k* the sequence strictly decreases
-    # +100 is a buffer to allow for some interval widening before the decrease can be certified
+    cur_max = term_coef / ν ^ exact(k)
+    # decreasing past k* = (να-ν+1)/(ν-1)
     k_peak_upper = ceil(Int, sup((ν * α - ν + 1) / (ν - 1)))
-    safety = max(k, k_peak_upper) + 100
-    while k < safety
-        k_next = k + 1
-        new_term = term_coef * exact(k_next) / exact(k_next - α)
-        f_next = new_term / ν ^ exact(k_next)
-        sup(f_next) < inf(f_prev) && break
-        if sup(f_next) > sup(cur_max)
-            cur_max = f_next
+    while k < k_peak_upper
+        k += 1
+        term_coef = term_coef * exact(k) / exact(k - α)
+        f_k = term_coef / ν ^ exact(k)
+        if sup(f_k) > sup(cur_max)
+            cur_max = f_k
         end
-        k = k_next
-        term_coef = new_term
-        f_prev = f_next
     end
-    # without an observed decrease, k is past the peak, so the largest term so far still bounds the supremum
     return cur_max
 end
 

@@ -93,9 +93,6 @@ _iscompatible(::ScalarSpace, ::ScalarSpace) = true
 
 IntervalArithmetic.interval(::Type{T}, ::ScalarSpace) where {T<:IntervalArithmetic.NumTypes} = ScalarSpace()
 IntervalArithmetic.interval(::ScalarSpace) = ScalarSpace()
-# IntervalArithmetic._infer_numtype(::ScalarSpace) = Bool
-# IntervalArithmetic._interval_infsup(::Type{T}, ::ScalarSpace, ::ScalarSpace, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes} =
-#     ScalarSpace()
 
 _prettystring(::ScalarSpace, iscompact::Bool) = ifelse(iscompact, "𝕂", "ScalarSpace()")
 
@@ -320,9 +317,6 @@ IntervalArithmetic.interval(::Type{T}, s::TensorSpace) where {T<:IntervalArithme
     TensorSpace(map(sᵢ -> interval(T, sᵢ), spaces(s)))
 IntervalArithmetic.interval(s::TensorSpace) =
     TensorSpace(map(interval, spaces(s)))
-# IntervalArithmetic._infer_numtype(s::TensorSpace) = mapreduce(IntervalArithmetic._infer_numtype, promote_type, spaces(s))
-# IntervalArithmetic._interval_infsup(::Type{T}, s₁::TensorSpace{<:NTuple{N,BaseSpace}}, s₂::TensorSpace{<:NTuple{N,BaseSpace}}, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes,N} =
-#     TensorSpace(map((s₁ᵢ, s₂ᵢ) -> IntervalArithmetic._interval_infsup(T, s₁ᵢ, s₂ᵢ, d), spaces(s₁), spaces(s₂)))
 
 _prettystring(s::TensorSpace, iscompact::Bool) = _prettystring(s[1], iscompact) * " ⊗ " * _prettystring(Base.tail(s), iscompact)
 _prettystring(s::TensorSpace{<:NTuple{2,BaseSpace}}, iscompact::Bool) = _prettystring(s[1], iscompact) * " ⊗ " * _prettystring(s[2], iscompact)
@@ -393,9 +387,6 @@ _iscompatible(::Taylor, ::Taylor) = true
 
 IntervalArithmetic.interval(::Type{T}, s::Taylor) where {T<:IntervalArithmetic.NumTypes} = s
 IntervalArithmetic.interval(s::Taylor) = s
-# IntervalArithmetic._infer_numtype(::Taylor) = Bool
-# IntervalArithmetic._interval_infsup(::Type{T}, s₁::Taylor, s₂::Taylor, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes} =
-#     s₁ ∪ s₂
 
 _prettystring(s::Taylor, ::Bool) = "Taylor(" * string(order(s)) * ")"
 
@@ -473,9 +464,6 @@ _iscompatible(s₁::Fourier, s₂::Fourier) = _safe_isequal(frequency(s₁), fre
 
 IntervalArithmetic.interval(::Type{T}, s::Fourier) where {T<:IntervalArithmetic.NumTypes} = Fourier(order(s), interval(T, frequency(s)))
 IntervalArithmetic.interval(s::Fourier) = Fourier(order(s), interval(frequency(s)))
-# IntervalArithmetic._infer_numtype(::Fourier{T}) where {T<:Real} = T
-# IntervalArithmetic._interval_infsup(::Type{T}, s₁::Fourier, s₂::Fourier, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes} =
-#     Fourier(max(order(s₁), order(s₂)), IntervalArithmetic._interval_infsup(T, frequency(s₁), frequency(s₂), d))
 
 _prettystring(s::Fourier, ::Bool) = "Fourier(" * string(order(s)) * ", " * string(frequency(s)) * ")"
 
@@ -544,9 +532,6 @@ _iscompatible(::Chebyshev, ::Chebyshev) = true
 
 IntervalArithmetic.interval(::Type{T}, s::Chebyshev) where {T<:IntervalArithmetic.NumTypes} = s
 IntervalArithmetic.interval(s::Chebyshev) = s
-# IntervalArithmetic._infer_numtype(::Chebyshev) = Bool
-# IntervalArithmetic._interval_infsup(::Type{T}, s₁::Chebyshev, s₂::Chebyshev, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes} =
-#     s₁ ∪ s₂
 
 _prettystring(s::Chebyshev, ::Bool) = "Chebyshev(" * string(order(s)) * ")"
 
@@ -703,11 +688,6 @@ IntervalArithmetic.interval(::Type{T}, s::CartesianPower) where {T<:IntervalArit
     CartesianPower(interval(T, space(s)), nspaces(s))
 IntervalArithmetic.interval(s::CartesianPower) =
     CartesianPower(interval(space(s)), nspaces(s))
-# IntervalArithmetic._infer_numtype(s::CartesianPower) = IntervalArithmetic._infer_numtype(space(s))
-# function IntervalArithmetic._interval_infsup(::Type{T}, s₁::CartesianPower, s₂::CartesianPower, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes}
-#     @assert s₁.n == s₂.n
-#     return CartesianPower(IntervalArithmetic._interval_infsup(T, space(s₁), space(s₂), d), s₁.n)
-# end
 
 _prettystring(s::CartesianPower, iscompact::Bool) = _prettystring(space(s), iscompact) * _supscript(nspaces(s))
 _prettystring(s::CartesianPower{<:TensorSpace}, iscompact::Bool) = "(" * _prettystring(space(s), iscompact) * ")" * _supscript(nspaces(s))
@@ -859,9 +839,6 @@ IntervalArithmetic.interval(::Type{T}, s::CartesianProduct) where {T<:IntervalAr
     CartesianProduct(map(sᵢ -> interval(T, sᵢ), spaces(s)))
 IntervalArithmetic.interval(s::CartesianProduct) =
     CartesianProduct(map(interval, spaces(s)))
-# IntervalArithmetic._infer_numtype(s::CartesianProduct) = mapreduce(IntervalArithmetic._infer_numtype, promote_type, spaces(s))
-# IntervalArithmetic._interval_infsup(::Type{T}, s₁::CartesianProduct{<:NTuple{N,VectorSpace}}, s₂::CartesianProduct{<:NTuple{N,VectorSpace}}, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes,N} =
-#     CartesianProduct(map((s₁ᵢ, s₂ᵢ) -> IntervalArithmetic._interval_infsup(T, s₁ᵢ, s₂ᵢ, d), spaces(s₁), spaces(s₂)))
 
 _prettystring(s::CartesianProduct, iscompact::Bool) = _prettystring_cartesian(s[1], iscompact) * " × " * _prettystring(Base.tail(s), iscompact)
 _prettystring(s::CartesianProduct{<:NTuple{2,VectorSpace}}, iscompact::Bool) = _prettystring_cartesian(s[1], iscompact) * " × " * _prettystring_cartesian(s[2], iscompact)

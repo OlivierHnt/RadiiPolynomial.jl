@@ -1,11 +1,3 @@
-# what is known of the coefficients of a sequence, and what becomes of a computed coefficient knowing it: every
-# function reads `_verb(c, knowledge)`. A `NoiseLevel` says where the computed coefficients stop being known, and proves nothing;
-# an `Envelope` is a bound on each true coefficient
-
-
-
-
-
 # noise level
 
 # 64 ulps of the largest coefficient: the error on every coefficient computed by an FFT. Coefficients computed
@@ -33,11 +25,9 @@ function _relative_level(A::AbstractVector, level::AbstractFloat)
     return iszero(scale) ? 1.0 : Float64(level / scale)
 end
 
-# number of leading values of b ≥ 0 before the noise, for a level `tol` relative to the largest one. The values
-# are replaced by their envelope, the largest value from each index on, which does not increase. Whatever
-# lies under the level is noise, and so is a plateau of the envelope above it
+# number of leading values of b before the noise: under `tol`, or on a plateau
 function _before_plateau(b::Vector{Float64}, tol::Float64)
-    envelope = reverse!(accumulate(max, Iterators.reverse(b)))
+    envelope = reverse!(accumulate(max, Iterators.reverse(b))) # largest value from each index on
     (iszero(envelope[1]) | (tol ≥ 1)) && return 1
     envelope ./= envelope[1]
     return min(max(count(>(tol), envelope), 1), _standard_chop(envelope, tol))

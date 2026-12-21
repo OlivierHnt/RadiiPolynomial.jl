@@ -194,9 +194,6 @@ end
 
 IntervalArithmetic.interval(::Type{T}, A::LinearOperator) where {T<:IntervalArithmetic.NumTypes} = LinearOperator(interval(T, domain(A)), interval(T, codomain(A)), interval(T, coefficients(A)))
 IntervalArithmetic.interval(A::LinearOperator) = LinearOperator(interval(domain(A)), interval(codomain(A)), interval(coefficients(A)))
-# IntervalArithmetic._infer_numtype(A::LinearOperator) = numtype(eltype(A))
-# IntervalArithmetic._interval_infsup(::Type{T}, A::LinearOperator, B::LinearOperator, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes} =
-#     LinearOperator(IntervalArithmetic._interval_infsup(T, domain(A), domain(B), d), IntervalArithmetic._interval_infsup(T, codomain(A), codomain(B), d), IntervalArithmetic._interval_infsup(T, coefficients(A), coefficients(B), d))
 
 Base.reverse(A::LinearOperator; dims = :) = LinearOperator(domain(A), codomain(A), reverse(coefficients(A); dims = dims))
 
@@ -405,14 +402,6 @@ unpack(A::LinearOperator{<:CartesianSpace,<:CartesianSpace}) = collect(eachcompo
 unpack(A::LinearOperator{<:CartesianSpace,<:VectorSpace}) = collect(eachcomponent(A))
 unpack(A::LinearOperator{<:VectorSpace,<:CartesianSpace}) = collect(eachcomponent(A))
 
-# promotion
-
-# Base.convert(::Type{LinearOperator{T₁,S₁,R₁}}, A::LinearOperator{T₂,S₂,R₂}) where {T₁,S₁,R₁,T₂,S₂,R₂} =
-#     LinearOperator{T₁,S₁,R₁}(convert(T₁, domain(A)), convert(S₁, codomain(A)), convert(R₁, coefficients(A)))
-
-# Base.promote_rule(::Type{LinearOperator{T₁,S₁,R₁}}, ::Type{LinearOperator{T₂,S₂,R₂}}) where {T₁,S₁,R₁,T₂,S₂,R₂} =
-#     LinearOperator{promote_type(T₁, T₂), promote_type(S₁, S₂), promote_type(R₁, R₂)}
-
 # show
 
 function Base.show(io::IO, ::MIME"text/plain", A::LinearOperator)
@@ -466,9 +455,6 @@ Base.one(::Type{<:AbstractLinearOperator}) = UniformScalingOperator(exact(true))
 
 IntervalArithmetic.interval(::Type{T}, J::UniformScalingOperator) where {T<:IntervalArithmetic.NumTypes} = UniformScalingOperator(IntervalArithmetic.interval(T, J.λ))
 IntervalArithmetic.interval(J::UniformScalingOperator) = UniformScalingOperator(interval(J.λ))
-# IntervalArithmetic._infer_numtype(J::UniformScalingOperator) = numtype(eltype(J))
-# IntervalArithmetic._interval_infsup(::Type{T}, J::UniformScalingOperator, H::UniformScalingOperator, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes} =
-#     UniformScalingOperator(IntervalArithmetic._interval_infsup(T, J.λ, H.λ, d))
 
 Base.promote_rule(::Type{<:UniformScaling}, ::Type{<:AbstractLinearOperator}) = AbstractLinearOperator
 Base.promote_rule(::Type{<:AbstractLinearOperator}, ::Type{<:UniformScaling}) = AbstractLinearOperator

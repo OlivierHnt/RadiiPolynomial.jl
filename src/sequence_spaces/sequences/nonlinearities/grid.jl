@@ -25,9 +25,7 @@ _image_eltype(f, ::Type{T}) where {T} = ifelse(Base.promote_op(f, T) <: Real, T,
 # the coefficients come from an FFT: they are known down to the rounding floor
 _trim_rounding(c::Sequence) = _trim(c, NoiseLevel(c, _rounding_floor(coefficients(c))))
 
-# f ∘ a on spaces of doubling order until, in each direction, the coefficients past half the order are
-# below the noise floor, or small and not decreasing. `evaluate` may return more coefficients than the ones
-# of the space it is given: returns the ones of this space, and all of them
+# f ∘ a on spaces of doubling order. Returns the coefficients of `s`, and all those computed
 function _resolve(evaluate, s::SequenceSpace)
     N = max.(Tuple(order(s)), 8)
     tails_prev = map(_ -> Inf, N)
@@ -38,6 +36,7 @@ function _resolve(evaluate, s::SequenceSpace)
         tails = _tails(c)
         magnitude = _magnitude(coefficients(c))
         small = sqrt(eps(one(magnitude))) * magnitude
+        # below the noise floor, or small and not decreasing
         done = (tails .≤ _rounding_floor(coefficients(c))) .| ((tails .> tails_prev ./ 4) .& (tails .≤ small)) .| (N .≥ 2^12)
         (all(done) || prod(N .+ 1) > 2^18) && return c, d
         N = _invariant_order(s, ifelse.(done, N, 2 .* N))

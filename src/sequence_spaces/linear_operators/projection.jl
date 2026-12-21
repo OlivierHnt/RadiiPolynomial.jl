@@ -57,11 +57,6 @@ _coeftype(A::Projection{<:NoSymSpace}, ::NoSymSpace, ::Type{T}) where {T} = prom
 
 IntervalArithmetic.interval(::Type{T}, P::Projection) where {T<:IntervalArithmetic.NumTypes} = Projection(IntervalArithmetic.interval(T, P.space), Interval{T})
 IntervalArithmetic.interval(P::Projection) = Projection(interval(P.space), Interval{IntervalArithmetic.promote_numtype(eltype(P), eltype(P))})
-# IntervalArithmetic._infer_numtype(P::Projection) = numtype(eltype(P))
-# function IntervalArithmetic._interval_infsup(::Type{T}, P₁::Projection, P₂::Projection, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes}
-#     @assert P₁.space == P₂.space
-#     return Projection(IntervalArithmetic._interval_infsup(T, P₁.space, P₂.space, d), Interval{T})
-# end
 
 # materializing methods
 
@@ -88,7 +83,7 @@ _proj(A::AbstractLinearOperator, ::UndefSpace, P::Projection) = ComposedOperator
 _proj(A::AbstractLinearOperator, P::Projection, codomain::VectorSpace) = project(A, P.space, codomain, _coeftype(A, P.space, eltype(P)))
 _proj(A::AbstractLinearOperator, P::Projection, ::UndefSpace) = ComposedOperator(A, P)
 
-#- also trigger materilization
+#- also trigger materialization
 
 const _ProjSummand = Union{Projection,Negate{<:Projection}}
 const _ProjLike = Union{_ProjSummand,Add{<:_ProjSummand,<:_ProjSummand}}
@@ -441,47 +436,3 @@ function recenter(a::InfiniteSequence, space_dest::SequenceSpace)
 end
 
 recenter(a::Sequence, space_dest::SequenceSpace) = project(a, space_dest)
-
-
-
-
-
-# # tail
-
-# tail(a::Sequence, order) = tail!(copy(a), order)
-
-# _tail_order_getindex(order::Number, i) = order
-
-# _tail_order_getindex(order, i) = order[i]
-
-# function tail!(a::Sequence{<:CartesianSpace}, order)
-#     for i ∈ 1:nspaces(space(a))
-#         tail!(component(a, i), _tail_order_getindex(order, i))
-#     end
-#     return a
-# end
-
-# function tail!(a::Sequence{ScalarSpace}, order)
-#     if order ≥ 0
-#         a[1] = zero(eltype(a))
-#     end
-#     return a
-# end
-
-# function tail!(a::Sequence{<:TensorSpace}, order)
-#     for α ∈ indices(space(a))
-#         if all(abs.(α) .≤ order)
-#             a[α] = zero(eltype(a))
-#         end
-#     end
-#     return a
-# end
-
-# function tail!(a::Sequence{<:BaseSpace}, order)
-#     for α ∈ indices(space(a))
-#         if abs(α) ≤ order
-#             a[α] = zero(eltype(a))
-#         end
-#     end
-#     return a
-# end

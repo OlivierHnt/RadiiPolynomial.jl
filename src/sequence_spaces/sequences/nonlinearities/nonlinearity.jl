@@ -93,14 +93,13 @@ function (nl::Nonlinearity)(a::InfiniteSequence; codomain::Union{Nothing,Sequenc
     return s isa SymmetricSpace ? recenter(b, oforder(s, _invariant_order(s, Tuple(order(space(c)))))) : b
 end
 
-# radius ρ > ε of the disc on which the input error is bounded. The first ε + 2⁻ʲ within which f is analytic
-# around the image of a is searched in floating point, and halved once more: the bound blows up as the disc
-# nears a singularity. The caller verifies ρ. `nothing` if no j is found before 2⁻ʲ < ε
+# first ρ = ε + 2⁻ʲ within which f is analytic, or `nothing`. Not verified here
 function _input_error_radius(nl::Nonlinearity, a::Sequence, ν::Tuple, ε)
     _safe_iszero(ε) && return ε
     a_mid, ν_mag, ε_mag = mid.(a), _mag.(ν), _mag(ε)
     j = 0
     while ldexp(1.0, -j) ≥ ε_mag
+        # halved: the bound blows up near a singularity
         _check_branch_cut_poles(nl, a_mid, ν_mag, ε_mag + ldexp(1.0, -j)) && return ε + exact(ldexp(1.0, -j - 1))
         j += 1
     end

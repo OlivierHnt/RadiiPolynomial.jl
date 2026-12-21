@@ -52,9 +52,6 @@ _getindex(weight::IdentityWeight, s::TensorSpace{<:NTuple{N,BaseSpace}}, α::NTu
 
 IntervalArithmetic.interval(::Type{T}, ::IdentityWeight) where {T<:IntervalArithmetic.NumTypes} = IdentityWeight()
 IntervalArithmetic.interval(::IdentityWeight) = IdentityWeight()
-# IntervalArithmetic._infer_numtype(::IdentityWeight) = Bool
-# IntervalArithmetic._interval_infsup(::Type{T}, ::IdentityWeight, ::IdentityWeight, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes} =
-#     IdentityWeight()
 
 """
     GeometricWeight{T<:Real} <: Weight
@@ -101,9 +98,6 @@ _getindex(weight::GeometricWeight, ::Chebyshev, i::Int) = exact(ifelse(i == 0, 1
 IntervalArithmetic.interval(::Type{T}, weight::GeometricWeight) where {T<:IntervalArithmetic.NumTypes} =
     GeometricWeight(interval(T, rate(weight)))
 IntervalArithmetic.interval(weight::GeometricWeight) = GeometricWeight(interval(rate(weight)))
-# IntervalArithmetic._infer_numtype(weight::GeometricWeight) = numtype(typeof(rate(weight)))
-# IntervalArithmetic._interval_infsup(::Type{T}, w1::GeometricWeight, w2::GeometricWeight, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes} =
-#     GeometricWeight(IntervalArithmetic._interval_infsup(T, rate(w1), rate(w2), d))
 
 IntervalArithmetic._interval_infsup(::Type{T}, ::IdentityWeight, w::GeometricWeight, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes} =
     GeometricWeight(IntervalArithmetic._interval_infsup(T, true, rate(w), d))
@@ -155,9 +149,6 @@ _getindex(weight::AlgebraicWeight, ::Chebyshev, i::Int) = exact(ifelse(i == 0, 1
 IntervalArithmetic.interval(::Type{T}, weight::AlgebraicWeight) where {T<:IntervalArithmetic.NumTypes} =
     AlgebraicWeight(interval(T, rate(weight)))
 IntervalArithmetic.interval(weight::AlgebraicWeight) = AlgebraicWeight(interval(rate(weight)))
-# IntervalArithmetic._infer_numtype(weight::AlgebraicWeight) = numtype(typeof(rate(weight)))
-# IntervalArithmetic._interval_infsup(::Type{T}, w1::AlgebraicWeight, w2::AlgebraicWeight, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes} =
-#     AlgebraicWeight(IntervalArithmetic._interval_infsup(T, rate(w1), rate(w2), d))
 
 IntervalArithmetic._interval_infsup(::Type{T}, ::IdentityWeight, w::AlgebraicWeight, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes} =
     AlgebraicWeight(IntervalArithmetic._interval_infsup(T, false, rate(w), d))
@@ -212,9 +203,6 @@ _getindex(weight::BesselWeight, ::Fourier, i::Int) = (one(rate(weight)) + exact(
 IntervalArithmetic.interval(::Type{T}, weight::BesselWeight) where {T<:IntervalArithmetic.NumTypes} =
     BesselWeight(interval(T, rate(weight)))
 IntervalArithmetic.interval(weight::BesselWeight) = BesselWeight(interval(rate(weight)))
-# IntervalArithmetic._infer_numtype(weight::BesselWeight) = numtype(typeof(rate(weight)))
-# IntervalArithmetic._interval_infsup(::Type{T}, w1::BesselWeight, w2::BesselWeight, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes} =
-#     BesselWeight(IntervalArithmetic._interval_infsup(T, rate(w1), rate(w2), d))
 
 #
 
@@ -303,12 +291,6 @@ IntervalArithmetic.interval(X::Ell1{<:Weight}) = Ell1(interval(weight(X)))
 IntervalArithmetic.interval(::Type{T}, X::Ell1{<:Tuple{Vararg{Weight}}}) where {T<:IntervalArithmetic.NumTypes} =
     Ell1(map(wᵢ -> interval(T, wᵢ), weight(X)))
 IntervalArithmetic.interval(X::Ell1{<:Tuple{Vararg{Weight}}}) = Ell1(map(interval, weight(X)))
-# IntervalArithmetic._infer_numtype(X::Ell1{<:Weight}) = IntervalArithmetic._infer_numtype(weight(X))
-# IntervalArithmetic._infer_numtype(X::Ell1{<:Tuple{Vararg{Weight}}}) = mapreduce(IntervalArithmetic._infer_numtype, promote_type, weight(X))
-# IntervalArithmetic._interval_infsup(::Type{T}, X::Ell1{<:Weight}, Y::Ell1{<:Weight}, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes} =
-#     Ell1(IntervalArithmetic._interval_infsup(T, weight(X), weight(Y), d))
-# IntervalArithmetic._interval_infsup(::Type{T}, X::Ell1{<:NTuple{N,Weight}}, Y::Ell1{<:NTuple{N,Weight}}, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes,N} =
-#     Ell1(map((w₁ᵢ, w₂ᵢ) -> IntervalArithmetic._interval_infsup(T, w₁ᵢ, w₂ᵢ, d), weight(X), weight(Y)))
 
 """
     ℓ¹(::Weight)
@@ -391,12 +373,6 @@ IntervalArithmetic.interval(X::Ell2{<:Weight}) = Ell2(interval(weight(X)))
 IntervalArithmetic.interval(::Type{T}, X::Ell2{<:Tuple{Vararg{Weight}}}) where {T<:IntervalArithmetic.NumTypes} =
     Ell2(map(wᵢ -> interval(T, wᵢ), weight(X)))
 IntervalArithmetic.interval(X::Ell2{<:Tuple{Vararg{Weight}}}) = Ell2(map(interval, weight(X)))
-# IntervalArithmetic._infer_numtype(X::Ell2{<:Weight}) = IntervalArithmetic._infer_numtype(weight(X))
-# IntervalArithmetic._infer_numtype(X::Ell2{<:Tuple{Vararg{Weight}}}) = mapreduce(IntervalArithmetic._infer_numtype, promote_type, weight(X))
-# IntervalArithmetic._interval_infsup(::Type{T}, X::Ell2{<:Weight}, Y::Ell2{<:Weight}, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes} =
-#     Ell2(IntervalArithmetic._interval_infsup(T, weight(X), weight(Y), d))
-# IntervalArithmetic._interval_infsup(::Type{T}, X::Ell2{<:NTuple{N,Weight}}, Y::Ell2{<:NTuple{N,Weight}}, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes,N} =
-#     Ell2(map((w₁ᵢ, w₂ᵢ) -> IntervalArithmetic._interval_infsup(T, w₁ᵢ, w₂ᵢ, d), weight(X), weight(Y)))
 
 """
     ℓ²(::Weight)
@@ -479,12 +455,6 @@ IntervalArithmetic.interval(X::EllInf{<:Weight}) = EllInf(interval(weight(X)))
 IntervalArithmetic.interval(::Type{T}, X::EllInf{<:Tuple{Vararg{Weight}}}) where {T<:IntervalArithmetic.NumTypes} =
     EllInf(map(wᵢ -> interval(T, wᵢ), weight(X)))
 IntervalArithmetic.interval(X::EllInf{<:Tuple{Vararg{Weight}}}) = EllInf(map(interval, weight(X)))
-# IntervalArithmetic._infer_numtype(X::EllInf{<:Weight}) = IntervalArithmetic._infer_numtype(weight(X))
-# IntervalArithmetic._infer_numtype(X::EllInf{<:Tuple{Vararg{Weight}}}) = mapreduce(IntervalArithmetic._infer_numtype, promote_type, weight(X))
-# IntervalArithmetic._interval_infsup(::Type{T}, X::EllInf{<:Weight}, Y::EllInf{<:Weight}, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes} =
-#     EllInf(IntervalArithmetic._interval_infsup(T, weight(X), weight(Y), d))
-# IntervalArithmetic._interval_infsup(::Type{T}, X::EllInf{<:NTuple{N,Weight}}, Y::EllInf{<:NTuple{N,Weight}}, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes,N} =
-#     EllInf(map((w₁ᵢ, w₂ᵢ) -> IntervalArithmetic._interval_infsup(T, w₁ᵢ, w₂ᵢ, d), weight(X), weight(Y)))
 
 """
     ℓ∞(::Weight)

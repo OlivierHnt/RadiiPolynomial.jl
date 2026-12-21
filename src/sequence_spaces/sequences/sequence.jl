@@ -157,9 +157,6 @@ end
 
 IntervalArithmetic.interval(::Type{T}, a::Sequence) where {T<:IntervalArithmetic.NumTypes} = Sequence(interval(T, space(a)), interval(T, coefficients(a)))
 IntervalArithmetic.interval(a::Sequence) = Sequence(interval(space(a)), interval(coefficients(a)))
-# IntervalArithmetic._infer_numtype(a::Sequence) = numtype(eltype(a))
-# IntervalArithmetic._interval_infsup(::Type{T}, a::Sequence, b::Sequence, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes} =
-#     Sequence(IntervalArithmetic._interval_infsup(T, space(a), space(b), d), IntervalArithmetic._interval_infsup(T, coefficients(a), coefficients(b), d))
 
 Base.reverse(a::Sequence; dims = :) = Sequence(space(a), reverse(coefficients(a); dims = dims))
 
@@ -319,29 +316,6 @@ Unglue `a` into the `Vector` of its components. Each entry is the corresponding
 """
 unpack(a::Sequence{<:CartesianSpace}) = collect(eachcomponent(a))
 
-# promotion
-
-# Base.convert(::Type{Sequence{ScalarSpace,S}}, a::Number) where {S} = Sequence(ScalarSpace(), eltype(S)[a])
-
-
-# Base.convert(::Type{Sequence{S,R}}, a::Number) where {S<:SequenceSpace,R} = Sequence(_zero_space(S), eltype(R)[a])
-
-# Base.promote_rule(::Type{Sequence{S,R}}, ::Type{T}) where {S<:SequenceSpace,R,T<:Number} =
-#     Sequence{S, Vector{promote_type(eltype(R), T)}}
-
-# Base.convert(::Type{Sequence{S₁,R₁}}, a::Sequence{S₂,R₂}) where {S₁<:SequenceSpace,S₂<:SequenceSpace,R₁,R₂} =
-#     Sequence{S₁,R₁}(convert(S₁, space(a)), convert(R₁, coefficients(a)))
-
-# Base.promote_rule(::Type{Sequence{S₁,R₁}}, ::Type{Sequence{S₂,R₂}}) where {S₁<:SequenceSpace,S₂<:SequenceSpace,R₁,R₂} =
-#     Sequence{promote_type(S₁, S₂), promote_type(R₁, R₂)}
-
-
-# Base.convert(::Type{Sequence{T₁,S₁}}, a::Sequence{T₂,S₂}) where {T₁,S₁,T₂,S₂} =
-#     Sequence{T₁,S₁}(convert(T₁, space(a)), convert(S₁, coefficients(a)))
-
-# Base.promote_rule(::Type{Sequence{T₁,S₁}}, ::Type{Sequence{T₂,S₂}}) where {T₁,S₁,T₂,S₂} =
-#     Sequence{promote_type(T₁, T₂), promote_type(S₁, S₂)}
-
 # show
 
 function Base.show(io::IO, ::MIME"text/plain", a::Sequence)
@@ -364,8 +338,6 @@ end
 
 
 # conjugacy symmetry
-
-# conjugacy_symmetry!(a::Sequence{<:VectorSpace,<:AbstractVector{<:Real}}) = a
 
 conjugacy_symmetry!(a::Sequence) = _conjugacy_symmetry!(a)
 

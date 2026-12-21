@@ -2,7 +2,6 @@ Base.:+(A::AbstractLinearOperator) = A
 Base.:-(A::AbstractLinearOperator) = Negate(A)
 Base.:-(J::UniformScalingOperator) = UniformScalingOperator(-J.λ)
 Base.:-(A::Negate) = A.A
-# Base.:-(A::Add) = -A.A + (-A.B)
 
 Base.:+(A::AbstractLinearOperator, B::AbstractLinearOperator) = Add(A, B)
 Base.:-(A::AbstractLinearOperator, B::AbstractLinearOperator) = A + (-B)
@@ -175,7 +174,7 @@ function Base.:^(A::LinearOperator, n::Integer)
     elseif n == 0
         return one(A)
     elseif n == 2
-        return *(A, A) # TODO: implement `_sqr` function to improve accuracy with intervals
+        return *(A, A)
     else
         A_ = LinearOperator(domain(A), codomain(A), Matrix{eltype(A)}(undef, size(A)))
         coefficients(A_) .= coefficients(A)

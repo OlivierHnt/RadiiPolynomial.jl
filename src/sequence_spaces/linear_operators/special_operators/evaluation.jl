@@ -59,16 +59,8 @@ getcoefficient(ℰ::Evaluation{<:Tuple{Union{Nothing,Number}}}, (codom, i)::Tupl
 
 # ScalarSpace
 
-# domain(::Evaluation{Nothing}, s::ScalarSpace) = s
 domain(::Evaluation{<:Number}, ::ScalarSpace) = UndefSpace()
 domain(::Evaluation{<:Tuple{Vararg{Number}}}, ::ScalarSpace) = UndefSpace()
-
-# codomain(::Evaluation, ::ScalarSpace) = ScalarSpace()
-
-# _coeftype(::Evaluation, ::ScalarSpace, ::Type{T}) where {T} = T
-
-# getcoefficient(::Evaluation, (codom, i)::Tuple{ScalarSpace,Integer}, (dom, j)::Tuple{ScalarSpace,Integer}, ::Type{T}) where {T} =
-#     ifelse(i == j, one(T), zero(T))
 
 # Taylor
 
@@ -448,13 +440,6 @@ function _apply!(C::AbstractArray{T}, ℰ::Evaluation, space::Chebyshev, ::Val{D
 end
 
 _apply(::Evaluation{Nothing}, ::Chebyshev, ::Val, A::AbstractArray) = A
-
-# # ScalarSpace
-
-# function _apply!(c, ::Evaluation, a::Sequence{ScalarSpace})
-#     coefficients(c) .= coefficients(a)
-#     return c
-# end
 
 
 

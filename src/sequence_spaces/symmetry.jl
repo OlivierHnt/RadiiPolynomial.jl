@@ -179,9 +179,7 @@ end
 
 Base.hash(g::Group, h::UInt) = hash(g.hash, h)
 
-# the orbit of `k` is never materialized: by the orbit-stabilizer theorem |Orb(k)| = |G| / |Stab(k)|,
-# and a sum over the orbit is a sum over the group elements divided by |Stab(k)| since each point
-# of the orbit is reached exactly |Stab(k)| times
+# |Orb(k)| = |G| / |Stab(k)|: the orbit is never materialized
 function _stabilizer_length(sym::Group, k)
     n = 0
     for g ∈ elements(sym)
@@ -410,7 +408,7 @@ end
 _compatible_space_with_constant_index(s::SymmetricSpace) = SymmetricSpace(desymmetrize(s), _image_symmetry(+, desymmetrize(s), symmetry(s)))
 
 function _findposition(k::Integer, s::SymmetricSpace{<:BaseSpace})
-    # representative located by by arithmetic on the `StepRange`
+    # representative located by arithmetic on the `StepRange`
     r = indices(s)
     i, rem = divrem(k - first(r), step(r))
     return iszero(rem) & (0 ≤ i < length(r)) ? i+1 : nothing
@@ -433,7 +431,6 @@ _iscompatible(s₁::SymmetricSpace, s₂::SymmetricSpace) = _iscompatible(desymm
 _iscompatible(s₁::SymmetricSpace, s₂::NoSymSpace) = _iscompatible(desymmetrize(s₁), s₂)
 _iscompatible(s₁::NoSymSpace, s₂::SymmetricSpace) = _iscompatible(s₁, desymmetrize(s₂))
 
-# whether two spaces carry the same symmetry.
 _has_symmetry(::ScalarSpace, ::ScalarSpace) = true
 _has_symmetry(::NoSymSpace, ::NoSymSpace) = true
 _has_symmetry(::NoSymSpace, ::SymmetricSpace) = false # `SymmetricSpace` with the trivial group is not detected
@@ -451,9 +448,6 @@ _has_weaker_symmetry(s::CartesianSpace, own::CartesianSpace) = (nspaces(s) == ns
 # the group is exact data: intervalization only reaches the space of the coefficients
 IntervalArithmetic.interval(::Type{T}, s::SymmetricSpace) where {T<:IntervalArithmetic.NumTypes} = SymmetricSpace(interval(T, desymmetrize(s)), symmetry(s))
 IntervalArithmetic.interval(s::SymmetricSpace) = SymmetricSpace(interval(desymmetrize(s)), symmetry(s))
-# IntervalArithmetic._infer_numtype(s::SymmetricSpace) = IntervalArithmetic._infer_numtype(desymmetrize(s))
-# IntervalArithmetic._interval_infsup(::Type{T}, s₁::SymmetricSpace, s₂::SymmetricSpace, d::IntervalArithmetic.Decoration) where {T<:IntervalArithmetic.NumTypes} =
-#     SymmetricSpace(IntervalArithmetic._interval_infsup(T, desymmetrize(s₁), desymmetrize(s₂), d), intersect(interval(symmetry(s₁)), interval(symmetry(s₂))))
 
 
 # tensor product

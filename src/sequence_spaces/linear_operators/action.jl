@@ -4,7 +4,6 @@ function Base.:*(A::AbstractLinearOperator, b::Sequence)
     codomain(A, space_b) isa UndefSpace && return throw(ArgumentError("the codomain of the operator over $space_b is undefined: the result cannot be represented as a sequence, truncate it with a projection first, e.g. `Projection(codomain) * A * b`"))
     return (A * Projection(space_b, eltype(b))) * b
 end
-# Base.:*(S::AbstractLinearOperator, b::Sequence) = (S * Projection(space(b))) * b # each operator should provide their own method
 Base.:*(J::UniformScalingOperator, b::Sequence) = J.λ * b
 Base.:*(J::UniformScalingOperator, b::InfiniteSequence) = J.λ * b
 Base.:*(J::UniformScaling, b::AbstractSequence) = UniformScalingOperator(J) * b

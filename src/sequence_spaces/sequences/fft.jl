@@ -51,7 +51,7 @@ _fft_space(s) = s
 _fft_space(s::CartesianPower) = _fft_space(space(s))
 _fft_space(s::CartesianProduct) = mapreduce(_fft_space, ∪, spaces(s)) # flattens everything by reducing over ∪
 
-_fft_size(s::Taylor) = order(s)+1 # TODO: really?
+_fft_size(s::Taylor) = order(s)+1
 _fft_size(s::Fourier) = 2order(s)+1
 _fft_size(s::Chebyshev) = max(2order(s), 1) # the coefficients are mirrored
 

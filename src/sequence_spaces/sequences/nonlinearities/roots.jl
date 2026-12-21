@@ -74,7 +74,6 @@ Base.:\(a::InfiniteSequence, b::Number) = b / a
 
 # integer roots
 
-# principal root
 _root(q::Int, x) = q == 2 ? sqrt(x) : x ^ (1 // q)
 _root(q::Int, x::Real) = q == 2 ? sqrt(x) : q == 3 ? cbrt(x) : x ^ (1 // q)
 

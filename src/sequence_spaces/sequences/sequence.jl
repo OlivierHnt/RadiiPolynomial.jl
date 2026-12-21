@@ -380,7 +380,7 @@ end
 # its Fourier coefficients satisfy a_{-k} = conj(a_k): the projection averages `a` with its conjugate
 # reflected along the Fourier axes
 
-function _conjugacy_symmetry!(a::Sequence{<:Union{Taylor,Chebyshev}})
+function _conjugacy_symmetry!(a::Sequence{Taylor})
     A = coefficients(a)
     A .= real.(A)
     return a
@@ -389,6 +389,12 @@ end
 function _conjugacy_symmetry!(a::Sequence{<:Fourier})
     A = coefficients(a)
     A .= (A .+ conj.(reverse(A))) ./ 2
+    return a
+end
+
+function _conjugacy_symmetry!(a::Sequence{Chebyshev})
+    A = coefficients(a)
+    A .= real.(A)
     return a
 end
 

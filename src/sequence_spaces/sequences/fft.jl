@@ -91,7 +91,8 @@ grid_size(s::SymmetricSpace) = grid_size(desymmetrize(s))
 grid_size(s::CartesianPower) = grid_size(space(s))
 grid_size(s::CartesianProduct) = grid_size(_fft_space(s))
 
-_grid_size(s::BaseSpace) = _fft_size(s)
+_grid_size(s::Taylor) = _fft_size(s)
+_grid_size(s::Fourier) = _fft_size(s)
 _grid_size(s::Chebyshev) = _fft_size(s)÷2+1 # the mirrored nodes are dropped
 
 fast_grid_size(s::SequenceSpace) = fast_grid_size(grid_size(s), s)
@@ -99,7 +100,8 @@ fast_grid_size(sz::Tuple{Vararg{Integer}}, s::SymmetricSpace) = fast_grid_size(s
 fast_grid_size(sz::NTuple{N,Integer}, s::TensorSpace{<:NTuple{N,BaseSpace}}) where {N} = map(_fast_grid_size, sz, spaces(s))
 fast_grid_size(sz::Tuple{Integer}, s::BaseSpace) = (_fast_grid_size(sz[1], s),)
 
-_fast_grid_size(m::Integer, ::BaseSpace) = nextpow(2, m)
+_fast_grid_size(m::Integer, ::Taylor) = nextpow(2, m)
+_fast_grid_size(m::Integer, ::Fourier) = nextpow(2, m)
 _fast_grid_size(m::Integer, ::Chebyshev) = m == 1 ? 1 : nextpow(2, m-1)+1 # the mirror is what must be a power of two
 
 
@@ -110,7 +112,8 @@ _full_fft_size(sz::Tuple{Vararg{Integer}}, s::SymmetricSpace) = _full_fft_size(s
 _full_fft_size(sz::NTuple{N,Integer}, s::TensorSpace{<:NTuple{N,BaseSpace}}) where {N} = map(_full_fft_size, sz, spaces(s))
 _full_fft_size(sz::Tuple{Integer}, s::BaseSpace) = (_full_fft_size(sz[1], s),)
 _full_fft_size(sz::Tuple{Vararg{Integer}}, ::SequenceSpace) = sz
-_full_fft_size(m::Integer, ::BaseSpace) = m
+_full_fft_size(m::Integer, ::Taylor) = m
+_full_fft_size(m::Integer, ::Fourier) = m
 _full_fft_size(m::Integer, ::Chebyshev) = max(2*(m-1), 1) # the nodes unfold onto their mirror image
 
 # a grid fits a space whenever the transform it unfolds to is large enough
@@ -389,7 +392,7 @@ function _fft_get_index(n::NTuple{N,Integer}, space::TensorSpace{<:NTuple{N,Base
     return @inbounds ntuple(i -> v[i][1], Val(N)), ntuple(i -> v[i][2], Val(N))
 end
 _fft_get_index(n::Tuple{Integer}, space::BaseSpace) = @inbounds map(tuple, _fft_get_index(n[1], space))
-_fft_get_index(n::Integer, space::BaseSpace) = 1:min(n, dimension(space)), 1:min(n, dimension(space))
+_fft_get_index(n::Integer, space::Taylor) = 1:min(n, dimension(space)), 1:min(n, dimension(space))
 
 #--
 

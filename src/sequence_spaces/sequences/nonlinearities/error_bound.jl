@@ -76,8 +76,9 @@ end
 
 # μ^-|k + j N_fft| summed over j ≠ 0, times μ^N_fft - 1: from above and from below; from above only in a
 # Taylor direction
-_folds(::BaseSpace, μ, κ, decay) = decay + μ ^ exact(κ)
 _folds(::Taylor, μ, κ, decay) = decay
+_folds(::Fourier, μ, κ, decay) = decay + μ ^ exact(κ)
+_folds(::Chebyshev, μ, κ, decay) = decay + μ ^ exact(κ)
 
 #= norm of the envelope of the coefficients which are not computed, of indices outside the box |kᵢ| ≤ Nᵢ. The
    outside is made of the regions |kⱼ| ≤ Nⱼ for j < i and |kᵢ| > Nᵢ, one for each direction i: on each,
@@ -94,10 +95,12 @@ function _tails(s::SequenceSpace, ρ::NTuple{N}) where {N}
 end
 
 # Σ ρ^|k| over |k| ≤ N and over |k| > N; over 0 ≤ k ≤ N and k > N in a Taylor direction
-_geometric_box(::BaseSpace, ρ, N) = (exact(1) + ρ - exact(2) * ρ ^ exact(N + 1)) / (exact(1) - ρ)
 _geometric_box(::Taylor, ρ, N) = (exact(1) - ρ ^ exact(N + 1)) / (exact(1) - ρ)
-_geometric_tail(::BaseSpace, ρ, N) = exact(2) * ρ ^ exact(N + 1) / (exact(1) - ρ)
+_geometric_box(::Fourier, ρ, N) = (exact(1) + ρ - exact(2) * ρ ^ exact(N + 1)) / (exact(1) - ρ)
+_geometric_box(::Chebyshev, ρ, N) = (exact(1) + ρ - exact(2) * ρ ^ exact(N + 1)) / (exact(1) - ρ)
 _geometric_tail(::Taylor, ρ, N) = ρ ^ exact(N + 1) / (exact(1) - ρ)
+_geometric_tail(::Fourier, ρ, N) = exact(2) * ρ ^ exact(N + 1) / (exact(1) - ρ)
+_geometric_tail(::Chebyshev, ρ, N) = exact(2) * ρ ^ exact(N + 1) / (exact(1) - ρ)
 
 #= the largest space whose coefficients are all computed by the grid of f ∘ a on the space c: in each
    direction, the indices below half the size of its FFT, where an index is told from the one it is folded
@@ -223,15 +226,13 @@ end
 
 _upper(x) = (u = sup(x); isnan(u) ? oftype(u, Inf) : u)
 
-# radii of the contours: ν and 1/ν in a Fourier direction, bounding the positive and the negative modes.
-# In a Taylor direction there is no negative mode, and in a Chebyshev direction the function is
-# unchanged by z ↦ 1/z: the contour of radius ν suffices
 _polyannulus_corners(s::BaseSpace, ν::Tuple{Any}) = Iterators.product(_contour_radii(s, ν[1]))
 _polyannulus_corners(s::TensorSpace{<:NTuple{N,BaseSpace}}, ν::NTuple{N,Any}) where {N} =
     Iterators.product(map(_contour_radii, spaces(s), ν)...)
 
+_contour_radii(::Taylor, ν) = (ν,)
 _contour_radii(::Fourier, ν) = (ν, inv(ν))
-_contour_radii(::BaseSpace, ν) = (ν,)
+_contour_radii(::Chebyshev, ν) = (ν,)
 
 # mean of |f ∘ a| over the polycircle of radii μ
 _contour(f, a, μ::Tuple) = _contour_mean(f, a, μ, _oversampled_fft_size(space(a)))

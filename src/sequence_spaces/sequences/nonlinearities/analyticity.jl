@@ -45,8 +45,9 @@ function _angular_drift(a::Sequence, μ::Tuple)
     return drift
 end
 
-_drift_radius(::BaseSpace, μ) = float(_mag(μ))
+_drift_radius(::Taylor, μ) = float(_mag(μ))
 _drift_radius(::Fourier, μ) = max(float(_mag(μ)), _mag(inv(μ))) # negative modes
+_drift_radius(::Chebyshev, μ) = float(_mag(μ))
 
 # the outer half first: this is where the check is the most likely to fail
 _halves(r::Interval) = filter(!isempty_interval, reverse(bisect(r)))

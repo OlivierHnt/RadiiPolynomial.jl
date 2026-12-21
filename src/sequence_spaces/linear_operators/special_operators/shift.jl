@@ -122,13 +122,15 @@ _period_fraction(𝒮::Shift{<:Number}, s::BaseSpace) = StaticArrays.SVector(_pe
 _period_fraction(𝒮::Shift{<:NTuple{N,Number}}, s::TensorSpace{<:NTuple{N,BaseSpace}}) where {N} =
     StaticArrays.SVector(map(_period_fraction, value(𝒮), spaces(s)))
 
+_period_fraction(τ::Number, ::Taylor) =
+    _safe_iszero(τ) ? zero(Rational{Int}) : throw(DomainError(τ, "Shift is only defined for τ = 0 for Taylor spaces"))
 _period_fraction(τ::Union{Integer,Rational}, ::Fourier) = τ
 _period_fraction(τ::ExactReal{<:Union{Integer,Rational}}, ::Fourier) = τ.value
 _period_fraction(τ::Interval{<:Rational}, ::Fourier) =
     isthin(τ) ? sup(τ) : throw(DomainError(τ, "Shift value must be a single number of periods for symmetric Fourier spaces"))
 _period_fraction(τ::Number, ::Fourier) = throw(DomainError(τ, "Shift value must be an Integer or Rational number of periods for symmetric Fourier spaces"))
-_period_fraction(τ::Number, s::Union{Taylor,Chebyshev}) =
-    _safe_iszero(τ) ? zero(Rational{Int}) : throw(DomainError(τ, "Shift is only defined for τ = 0 for $(nameof(typeof(s))) spaces"))
+_period_fraction(τ::Number, ::Chebyshev) =
+    _safe_iszero(τ) ? zero(Rational{Int}) : throw(DomainError(τ, "Shift is only defined for τ = 0 for Chebyshev spaces"))
 
 function _groupelem_shift(r::StaticArrays.SVector{N,<:Union{Integer,Rational}}, g::GroupElement{N}) where {N}
     new_va = Cocycle(g.cocycle.angle,

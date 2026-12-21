@@ -133,7 +133,8 @@ function _index_dilation(::Chebyshev, γ::Number)
 end
 
 _coefficient_factor(::Taylor, γ::Number) = γ
-_coefficient_factor(::BaseSpace, γ::Number) = one(γ)
+_coefficient_factor(::Fourier, γ::Number) = one(γ)
+_coefficient_factor(::Chebyshev, γ::Number) = one(γ)
 
 _conjugate_lattice_aut(β::StaticArrays.SMatrix{N,N,Int}, Γ::NTuple{N,Rational{Int}}) where {N} =
     StaticArrays.SMatrix{N,N,Rational{Int}}(Γ[l] * β[l,m] / Γ[m] for l ∈ 1:N, m ∈ 1:N) # ΓβΓ⁻¹

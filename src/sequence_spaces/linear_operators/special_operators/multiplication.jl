@@ -54,29 +54,9 @@ _domain(::typeof(*), s::NoSymSpace, s_prod::SymmetricSpace) = _domain(*, s, desy
 _domain(::typeof(*), s::SymmetricSpace, s_prod::NoSymSpace) = _domain(*, desymmetrize(s), s_prod)
 function _domain(::typeof(*), s::SymmetricSpace, s_prod::SymmetricSpace)
     V = _domain(*, desymmetrize(s), desymmetrize(s_prod))
-    G = _domain_convolution_symmetry(symmetry(s), symmetry(s_prod))
+    G = _preimage_symmetry(*, V, symmetry(s_prod), symmetry(s))
     return SymmetricSpace(V, G)
 end
-function _domain_convolution_symmetry(G::Group{N,L}, G_prod::Group{N,L}) where {N,L}
-    idx = _by_idx_action(G)
-    idx_prod = _by_idx_action(G_prod)
-
-    elems = Set{GroupElement{N,L}}()
-    for (key, vals) ∈ idx
-        haskey(idx_prod, key) || continue
-        vals_prod = idx_prod[key]
-        for v ∈ vals, v_prod ∈ vals_prod
-            # convolution identity e^{iπ⟨φ,j⟩} e^{iπ⟨φ,k−j⟩} = e^{iπ⟨φ,k⟩}
-            if v.phase == v_prod.phase
-                new_coeff = Cocycle(v_prod.angle - v.angle, v.phase)
-                push!(elems, GroupElement(key, new_coeff))
-            end
-        end
-    end
-
-    return unsafe_group!(elems)
-end
-
 codomain(ℳ::Multiplication, s::SequenceSpace) = codomain(*, space(sequence(ℳ)), s)
 
 _coeftype(ℳ::Multiplication, ::SequenceSpace, ::Type{T}) where {T} =

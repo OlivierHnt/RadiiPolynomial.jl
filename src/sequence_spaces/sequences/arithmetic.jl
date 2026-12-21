@@ -17,7 +17,7 @@ end
 
 function codomain(::typeof(+), s₁::SymmetricSpace, s₂::SymmetricSpace)
     V = codomain(+, desymmetrize(s₁), desymmetrize(s₂))
-    G = intersect(symmetry(s₁), symmetry(s₂))
+    G = symmetry(s₁) == symmetry(s₂) ? symmetry(s₁) : _image_symmetry(+, V, symmetry(s₁), symmetry(s₂))
     return SymmetricSpace(V, G)
 end
 codomain(::typeof(+), s₁::SymmetricSpace, s₂::NoSymSpace) = codomain(+, desymmetrize(s₁), s₂)
@@ -346,7 +346,7 @@ end
 function Base.:+(a::Sequence{<:SymmetricSpace}, b::Number)
     dsa = desymmetrize(space(a))
     da = Projection(dsa) * a
-    space_c = SymmetricSpace(dsa, _sym_with_cst_coef(symmetry(space(a))))
+    space_c = _compatible_space_with_constant_index(space(a))
     return Projection(space_c) * (da + b)
 end
 Base.:+(b::Number, a::Sequence{<:SequenceSpace}) = +(a, b)
@@ -364,7 +364,7 @@ end
 function Base.:-(b::Number, a::Sequence{<:SymmetricSpace})
     dsa = desymmetrize(space(a))
     da = Projection(dsa) * a
-    space_c = SymmetricSpace(dsa, _sym_with_cst_coef(symmetry(space(a))))
+    space_c = _compatible_space_with_constant_index(space(a))
     return Projection(space_c) * (b - da)
 end
 Base.:-(a::InfiniteSequence, b::Number) = _infinite_sequence(sequence(a) - b, finite_error(a), tail_error(a), total_error(a), banachspace(a))

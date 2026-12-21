@@ -266,7 +266,7 @@ _zero_space(s::TensorSpace) = TensorSpace(map(_zero_space, spaces(s)))
 _zero_space(::Taylor) = Taylor(0)
 _zero_space(s::Fourier) = Fourier(0, frequency(s))
 _zero_space(::Chebyshev) = Chebyshev(0)
-_zero_space(s::SymmetricSpace) = SymmetricSpace(_zero_space(desymmetrize(s)), _sym_with_cst_coef(symmetry(s)))
+_zero_space(s::SymmetricSpace) = SymmetricSpace(_zero_space(desymmetrize(s)), _image_symmetry(+, desymmetrize(s), symmetry(s)))
 
 """
     project(A::LinearOperator{ScalarSpace,<:VectorSpace}, space_dest::VectorSpace, ::Type{T}=eltype(A))

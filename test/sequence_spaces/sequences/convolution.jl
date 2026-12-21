@@ -118,6 +118,19 @@ _conv_seq(f, s) = Sequence(s, [f(k) for k ∈ indices(s)])
         p_sym = d4_sym * d4_sym
         @test desymmetrize(space(p_sym)) == Fourier(4, 1.0) ⊗ Fourier(4, 1.0)
         @test all(k -> p_sym[k] == (d4_full * d4_full)[k], indices(space(p_sym)))
+
+        # same β and φ: the angles add
+        g(θ) = GroupElement(LatticeAut([1;;]), Cocycle(θ, [2//3]))
+        x, y = symseq(SymmetricSpace(Taylor(6), Group(g(2//3)))), symseq(SymmetricSpace(Taylor(6), Group(g(4//3))))
+        @test space(x * y) == SymmetricSpace(Taylor(12), Group(g(0//1)))
+        @test space(x * x) == SymmetricSpace(Taylor(12), Group(g(4//3)))
+        @test desym(x * y) ≈ desym(x) * desym(y)
+        @test desym(x * x) ≈ desym(x) * desym(x)
+        for (s₁, s₂, s) ∈ ((evensym, oddsym, oddsym), (oddsym, oddsym, evensym))
+            x, y = symseq(s₁(Chebyshev(4))), symseq(s₂(Chebyshev(4)))
+            @test space(x * y) == s(Chebyshev(8))
+            @test desym(x * y) ≈ desym(x) * desym(y)
+        end
     end
 
     @testset ":fft agrees with :loop" begin

@@ -64,3 +64,30 @@ function _calculus_test_triangular(r, (finite, cross, tail, total), X, s, α = 1
     @test tail_error(r) == κt * 0.25
     @test total_error(r) == min(κo * 0.75, κf * 0.5 + κc * 0.25 + κt * 0.25)
 end
+
+desym(a) = Projection(desymmetrize(space(a))) * a
+
+# generic sequence of a symmetric space
+symseq(s) = Projection(s) * Sequence(desymmetrize(s), [complex(sin(i), cos(2i)) for i ∈ 1:dimension(desymmetrize(s))])
+
+# g·a on a full space
+act(g::GroupElement, a) = Sequence(space(a), [cispi(float(RadiiPolynomial._angle(g.cocycle, k))) * a[g.lattice_aut(k)] for k ∈ indices(space(a))])
+
+# no angle makes g a symmetry of a: g·a is not parallel to a
+function isdropped(g::GroupElement, a)
+    b, c = coefficients(act(g, a)), coefficients(a)
+    return !isapprox(abs(sum(conj.(b) .* c)), sqrt(sum(abs2, b) * sum(abs2, c)); rtol = 1e-8)
+end
+
+# the image of a symmetric sequence agrees with the one computed on the full space
+function test_image_symmetry(A, a; dropped = ())
+    codom = codomain(A, space(a))
+    full = A * desym(a)
+    @testset let A = A, dom = space(a)
+        @test space(A * a) == codom
+        @test isapprox(Projection(codom) * full, A * a; atol = 1e-10)
+        @test isapprox(desym(A * a), full; atol = 1e-10)
+        @test all(g -> isdropped(g, full), dropped)
+    end
+    return nothing
+end

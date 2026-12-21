@@ -407,8 +407,7 @@ function _findindex_constant(s::SymmetricSpace)
     _checkbounds_indices(k0, s) && return k0
     return nothing
 end
-# the symmetries keeping the constant coefficient
-_compatible_space_with_constant_index(s::SymmetricSpace) = SymmetricSpace(desymmetrize(s), _sym_with_cst_coef(symmetry(s)))
+_compatible_space_with_constant_index(s::SymmetricSpace) = SymmetricSpace(desymmetrize(s), _image_symmetry(+, desymmetrize(s), symmetry(s)))
 
 function _findposition(k::Integer, s::SymmetricSpace{<:BaseSpace})
     # representative located by by arithmetic on the `StepRange`
@@ -471,6 +470,47 @@ IntervalArithmetic.interval(s::SymmetricSpace) = SymmetricSpace(interval(desymme
     SymmetricSpace(desymmetrize(s₁) ⊗ desymmetrize(s₂), symmetry(s₁) ⊗ symmetry(s₂))
 ⊗(s₁::SymmetricSpace, s₂::NoSymSpace) = s₁ ⊗ SymmetricSpace(s₂)
 ⊗(s₁::NoSymSpace, s₂::SymmetricSpace) = SymmetricSpace(s₁) ⊗ s₂
+
+# equivariance
+
+# `_image(op, s, g...)`: g′ such that op(g₁·a₁, …) = g′·op(a₁, …), or `nothing`
+# `_preimage(op, s, g′, h...)`: element of the first argument sent to g′
+
+_image_symmetry(op::O, s::NoSymSpace, G::Group...) where {O} = _map_group((g...) -> _image(op, s, g...), G...)
+_preimage_symmetry(op::O, s::NoSymSpace, G::Group...) where {O} = _map_group((g...) -> _preimage(op, s, g...), G...)
+
+function _map_group(f::F, G::Group{N,L}) where {F,N,L}
+    elems = Set{GroupElement{N,L}}()
+    for g ∈ elements(G)
+        g′ = f(g)
+        isnothing(g′) || push!(elems, g′)
+    end
+    return unsafe_group!(elems)
+end
+function _map_group(f::F, G₁::Group{N,L}, G₂::Group{N,L}) where {F,N,L}
+    elems = Set{GroupElement{N,L}}()
+    for g₁ ∈ elements(G₁), g₂ ∈ elements(G₂)
+        g′ = f(g₁, g₂)
+        isnothing(g′) || push!(elems, g′)
+    end
+    return unsafe_group!(elems)
+end
+
+# sum with a constant
+_image(::typeof(+), ::NoSymSpace, g::GroupElement) = iszero(g.cocycle.angle) ? g : nothing
+
+_image(::typeof(+), ::NoSymSpace, g₁::GroupElement, g₂::GroupElement) = g₁ == g₂ ? g₁ : nothing
+
+# (g₁·a)(g₂·b) = e^{iπ(θ₁ + θ₂)} (a b) ∘ σ for the same β and φ
+_image(::typeof(*), ::NoSymSpace, g₁::GroupElement, g₂::GroupElement) =
+    _same_change_of_variable(g₁, g₂) ? GroupElement(g₁.lattice_aut, Cocycle(g₁.cocycle.angle + g₂.cocycle.angle, g₁.cocycle.phase)) : nothing
+_preimage(::typeof(*), ::NoSymSpace, g′::GroupElement, h::GroupElement) =
+    _same_change_of_variable(g′, h) ? GroupElement(g′.lattice_aut, Cocycle(g′.cocycle.angle - h.cocycle.angle, g′.cocycle.phase)) : nothing
+
+# as the product, with θ₂ subtracted
+_image(::typeof(/), s::NoSymSpace, g₁::GroupElement, g₂::GroupElement) = _preimage(*, s, g₁, g₂)
+
+_same_change_of_variable(g::GroupElement, h::GroupElement) = (g.lattice_aut == h.lattice_aut) & (g.cocycle.phase == h.cocycle.phase)
 
 #
 

@@ -109,11 +109,11 @@ end
         G = Group(GroupElement(LatticeAut(P), Cocycle(0//1, φ)))
         @test length(elements(G)) == 3
 
-        G_dom = RadiiPolynomial._domain_convolution_symmetry(G, G)
-        @test RadiiPolynomial._codomain_convolution_symmetry(G, G_dom) == G
+        V = Fourier(2, 1.0) ⊗ Fourier(2, 1.0) ⊗ Fourier(2, 1.0)
+        G_dom = RadiiPolynomial._preimage_symmetry(*, V, G, G)
+        @test RadiiPolynomial._image_symmetry(*, V, G, G_dom) == G
         @test G_dom == G
 
-        V = Fourier(2, 1.0) ⊗ Fourier(2, 1.0) ⊗ Fourier(2, 1.0)
         sG = SymmetricSpace(V, G)
         @test RadiiPolynomial.symmetry(RadiiPolynomial._domain(*, sG, sG)) == G
 

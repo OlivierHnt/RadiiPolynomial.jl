@@ -117,22 +117,25 @@ html.theme--catppuccin-mocha .admonition.is-category-about {
   border-radius: 8px;
   overflow: hidden; }
 
-.rp-pair-switch a,
-.rp-pair-switch button {
+/* the three items look the same, whether a link or a button, in every theme */
+.content .rp-pair-switch a,
+.content .rp-pair-switch a:hover,
+.content .rp-pair-switch button {
   font: inherit;
   font-size: 0.9em;
+  line-height: 1.5;
   padding: 0.3em 0.9em;
   border: 0;
   border-right: 1px solid var(--rp-card-border);
   background: transparent;
-  color: inherit;
+  color: inherit !important;
   cursor: pointer;
   text-decoration: none; }
 
-.rp-pair-switch > :last-child {
+.content .rp-pair-switch > :last-child {
   border-right: 0; }
 
-.rp-pair-switch [aria-pressed="true"] {
+.content .rp-pair-switch [aria-pressed="true"] {
   background: rgba(31, 131, 255, 0.15);
   font-weight: 600; }
 
@@ -185,9 +188,25 @@ html.rp-embed body {
   overflow-y: hidden;
   scrollbar-width: none; }
 
-@media (max-width: 1055px) {
+/* A window too narrow for two pages shows the page alone, without the "Side by side" item
+   (the script also starts with one page under this width). */
+@media (max-width: 1299px) {
+  .content .rp-pair-switch button {
+    display: none; }
+  .content .rp-pair-switch .rp-current {
+    background: rgba(31, 131, 255, 0.15);
+    font-weight: 600; }
   html.rp-side-by-side #documenter-page {
-    grid-template-columns: minmax(0, 1fr); } }
+    display: block; }
+  html.rp-side-by-side .rp-pane {
+    padding-top: 0;
+    border-top: 0; }
+  html.rp-side-by-side .rp-pane:has(iframe) {
+    display: none; }
+  html.rp-side-by-side #documenter-page h1,
+  html.rp-side-by-side #documenter-page h2,
+  html.rp-side-by-side #documenter-page h3 {
+    padding-top: 0 !important; } }
 
 /* How-to index: one row per level, sequences on the left and linear operators on the right.
    The page is a Markdown list in a `rp-levels` block; a level with one page spans the row. */

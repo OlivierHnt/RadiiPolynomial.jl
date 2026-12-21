@@ -142,9 +142,10 @@
       bar.appendChild(a);
       return a;
     }
+    var bb = item("Side by side", null, false);
     var bs = item("Sequence", url(pair[0]), false);
     var bo = item("Operator", url(pair[1]), false);
-    var bb = item("Side by side", null, false);
+    (isSeq ? bs : bo).className = "rp-current"; // shown as chosen where the window is too narrow for two pages
     page.insertBefore(bar, page.firstChild);
 
     var own = document.createElement("div");

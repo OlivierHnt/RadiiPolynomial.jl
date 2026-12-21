@@ -147,36 +147,49 @@ end
 
 # Symmetric space
 
-domain(::Evaluation{Nothing}, s::SymmetricSpace{<:BaseSpace}) = s
-domain(::Evaluation{<:NTuple{N,Nothing}}, s::SymmetricSpace{<:TensorSpace{<:NTuple{N,BaseSpace}}}) where {N} = s
-domain(::Evaluation{<:Number}, s::SymmetricSpace{<:BaseSpace}) = UndefSpace()
-domain(::Evaluation{<:NTuple{N,Union{Nothing,Number}}}, s::SymmetricSpace{<:TensorSpace{<:NTuple{N,BaseSpace}}}) where {N} = UndefSpace()
+# full: θ = 0. Partial: σ_g maps the slice to itself
+_image(::Evaluation{Nothing}, ::BaseSpace, g::GroupElement) = g
+_image(::Evaluation{<:Number}, s::BaseSpace, g::GroupElement) = _image(+, s, g)
+function _image(ℰ::Evaluation{<:NTuple{N,Union{Nothing,Number}}}, s::TensorSpace{<:NTuple{N,BaseSpace}}, g::GroupElement{N}) where {N}
+    x = value(ℰ)
+    any(isnothing, x) || return _image(+, s, g)
+    return _fixes_slice(g, spaces(s), x) ? g : nothing
+end
+_preimage(::Evaluation, ::NoSymSpace, g::GroupElement) = g # only the identity has a domain
 
-codomain(::Evaluation{Nothing}, s::SymmetricSpace{<:BaseSpace}) = s
-codomain(::Evaluation{<:NTuple{N,Nothing}}, s::SymmetricSpace{<:TensorSpace{<:NTuple{N,BaseSpace}}}) where {N} = s
-codomain(ℰ::Evaluation{<:Number}, s::SymmetricSpace{<:BaseSpace}) = SymmetricSpace(codomain(ℰ, desymmetrize(s)), _sym_with_cst_coef(symmetry(s)))
-codomain(ℰ::Evaluation{<:NTuple{N,Union{Nothing,Number}}}, s::SymmetricSpace{<:TensorSpace{<:NTuple{N,BaseSpace}}}) where {N} = SymmetricSpace(codomain(ℰ, desymmetrize(s)), _restrict_symmetry(symmetry(s), value(ℰ)))
+# no index left (odd sequence at 0): only θ = 0 remains, and the constant is stored
+function _image_symmetry(ℰ::Evaluation, s::NoSymSpace, G::Group)
+    G′ = _map_group(g -> _image(ℰ, s, g), G)
+    return isempty(indices(SymmetricSpace(codomain(ℰ, s), G′))) ? _image_symmetry(+, s, G′) : G′
+end
 
-# the partially evaluated function inherits the symmetries acting trivially on the evaluated
-# variables: identity block, no mixing with the other variables and no phase on these variables
-_restrict_symmetry(G::Group{N,L}, x::NTuple{N,Union{Nothing,Number}}) where {N,L} =
-    unsafe_group!(Set{GroupElement{N,L}}(g for g ∈ elements(G) if _acts_trivially(g, x)))
-
-function _acts_trivially(g::GroupElement{N}, x::NTuple{N,Union{Nothing,Number}}) where {N}
-    A = g.lattice_aut.matrix
-    ϕ = g.cocycle.phase
+function _fixes_slice(g::GroupElement{N}, s::NTuple{N,BaseSpace}, x::NTuple{N,Union{Nothing,Number}}) where {N}
+    β = g.lattice_aut.matrix
+    φ = g.cocycle.phase
     @inbounds for i ∈ 1:N
         x[i] === nothing && continue
-        (A[i,i] == 1) & iszero(ϕ[i]) || return false
         for j ∈ 1:N
             j == i && continue
-            iszero(A[i,j]) & iszero(A[j,i]) || return false
+            iszero(β[i,j]) & iszero(β[j,i]) || return false
         end
+        _fixes_point(s[i], x[i], β[i,i], φ[i]) || return false
     end
     return true
 end
 
-_coeftype(ℰ::Evaluation, s::SymmetricSpace, ::Type{T}) where {T} = _symtype(symmetry(s), _coeftype(ℰ, desymmetrize(s), T))
+# σ(x) = β(x + πφ) on the angle ωc (Fourier), e^{iπφ} c (Taylor), (-1)^φ c (Chebyshev)
+_fixes_point(::Taylor, c::Number, β::Int, φ::Rational{Int}) = (β == 1) && (iszero(φ) || _safe_iszero(c))
+function _fixes_point(s::Fourier, c::Number, β::Int, φ::Rational{Int})
+    β == 1 && return iszero(φ)
+    r = _angle_fraction(s, c)
+    return (β == -1) && !isnothing(r) && iszero(mod(φ + 2r, 2))
+end
+_fixes_point(::Chebyshev, c::Number, β::Int, φ::Rational{Int}) = (β == 1) && (iszero(φ) || _safe_iszero(c))
+
+# ωc in units of π when known exactly: 0, or `π` at frequency 1
+_angle_fraction(::Fourier, c::Number) = _safe_iszero(c) ? 0//1 : nothing
+_angle_fraction(s::Fourier, ::Irrational{:π}) = _safe_isone(frequency(s)) ? 1//1 : nothing
+
 
 
 

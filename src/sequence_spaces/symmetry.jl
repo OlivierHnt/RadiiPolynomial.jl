@@ -496,6 +496,9 @@ function _map_group(f::F, G₁::Group{N,L}, G₂::Group{N,L}) where {F,N,L}
     return unsafe_group!(elems)
 end
 
+_symmetric_space(s::SymmetricSpace, V::NoSymSpace, G::Group) =
+    (V == desymmetrize(s)) && (G == symmetry(s)) ? s : SymmetricSpace(V, G)
+
 # sum with a constant
 _image(::typeof(+), ::NoSymSpace, g::GroupElement) = iszero(g.cocycle.angle) ? g : nothing
 

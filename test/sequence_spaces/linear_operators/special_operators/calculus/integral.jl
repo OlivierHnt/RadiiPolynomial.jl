@@ -297,6 +297,53 @@
 
         a_mean = Sequence(sE, ComplexF64[1.0, 2.0, 0.0, 3.0])
         @test integrate(a_mean) == ∫(a_mean) == expected
+
+        @testset "image of the group" begin
+            F, T, C = Fourier(2, 1.0), Taylor(4), Chebyshev(4)
+            for s ∈ (evensym(F), oddsym(F), evensym(T), oddsym(T), evensym(C), oddsym(C)), x ∈ (nothing, 0.0, 0.3)
+                test_image_symmetry(Integral(Evaluation(x)), symseq(s))
+            end
+            @test codomain(∫, evensym(T)) == oddsym(Taylor(5))
+            @test codomain(∫, evensym(C)) == oddsym(Chebyshev(5))
+            @test codomain(∫, oddsym(C)) == evensym(Chebyshev(5)) # zero constant coefficient
+            @test domain(∫, oddsym(Taylor(5))) == evensym(T)
+
+            # a(e^{2iπ/3} x) = a(x)
+            s₃ = SymmetricSpace(Taylor(6), Group(GroupElement(LatticeAut([1;;]), Cocycle(0//1, [2//3]))))
+            @test codomain(∫, s₃) == SymmetricSpace(Taylor(7), Group(GroupElement(LatticeAut([1;;]), Cocycle(4//3, [2//3]))))
+            @test domain(∫, codomain(∫, s₃)) == s₃
+            test_image_symmetry(∫, symseq(s₃))
+
+            # a condition keeps the elements with θ = 0, and the ones fixing its value
+            @test codomain(Integral(Evaluation(0.0)), evensym(F)) == oddsym(F)
+            @test codomain(Integral(Evaluation(0.0)), evensym(T)) == oddsym(Taylor(5))
+            @test codomain(Integral(Evaluation(0.0)), evensym(C)) == oddsym(Chebyshev(5))
+            odd = GroupElement(LatticeAut([1;;]), Cocycle(1//1, [1//1]))
+            @test codomain(Integral(Evaluation(0.3)), oddsym(T)) == evensym(Taylor(5))
+            @test symmetry(codomain(Integral(Evaluation(0.3)), evensym(T))) == RadiiPolynomial._trivial_symmetry(Val(1))
+            test_image_symmetry(Integral(Evaluation(0.3)), symseq(evensym(T)); dropped = (odd,))
+
+            for s ∈ (evensym(F) ⊗ oddsym(T), oddsym(C) ⊗ oddsym(F), evensym(T) ⊗ C, d4sym(F ⊗ F)),
+                    ℰ ∈ ((Evaluation(nothing), nothing), (nothing, Evaluation(nothing)), (Evaluation(0.0), Evaluation(nothing)), (Evaluation(0.3), Evaluation(0.0)))
+                test_image_symmetry(Integral(ℰ), symseq(s))
+            end
+            @test codomain(Integral(Evaluation(nothing), nothing), evensym(F) ⊗ oddsym(T)) == oddsym(F) ⊗ oddsym(T)
+
+            # an exchange of the variables is kept when both are integrated without a value
+            sd = d4sym(F ⊗ F)
+            @test length(elements(symmetry(codomain(Integral(Evaluation(nothing), Evaluation(nothing)), sd)))) == 8
+            @test length(elements(symmetry(codomain(Integral(Evaluation(0.0), Evaluation(0.0)), sd)))) == 4
+            test_image_symmetry(Integral(Evaluation(nothing), Evaluation(nothing)), symseq(sd))
+            test_image_symmetry(Integral(Evaluation(nothing), nothing), symseq(sd); dropped = filter(g -> g.lattice_aut.matrix[1,1] == 0, collect(elements(symmetry(sd)))))
+
+            # a(-x₁, -x₂) = a(x₁, x₂): the condition keeps the image only on a slice mapped to itself
+            g = GroupElement(LatticeAut([-1 0 ; 0 -1]), Cocycle(0//1, [0//1, 0//1]))
+            g′ = GroupElement(LatticeAut([-1 0 ; 0 -1]), Cocycle(1//1, [0//1, 0//1]))
+            sg = SymmetricSpace(F ⊗ F, Group(g))
+            @test codomain(Integral(Evaluation(nothing), nothing), sg) == codomain(Integral(Evaluation(0.0), nothing), sg) == SymmetricSpace(F ⊗ F, Group(g′))
+            @test codomain(Integral(Evaluation(0.3), nothing), sg) == SymmetricSpace(F ⊗ F)
+            test_image_symmetry(Integral(Evaluation(0.3), nothing), symseq(sg); dropped = (g′,))
+        end
     end
 
     @testset "InfiniteSequence error propagation" begin

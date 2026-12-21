@@ -333,9 +333,6 @@ end
 
 # Sequence spaces
 
-_sym_with_cst_coef(s::Group{N,L}) where {N,L} =
-    unsafe_group!(Set{GroupElement{N,L}}(g for g ∈ elements(s) if iszero(g.cocycle.angle)))
-
 function Base.:+(a::Sequence{<:NoSymSpace}, b::Number)
     CoefType = promote_type(eltype(a), typeof(b))
     c = Sequence(space(a), Vector{CoefType}(undef, length(a)))

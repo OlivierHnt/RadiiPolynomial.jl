@@ -46,21 +46,16 @@ getcoefficient(::Laplacian, (codom, i)::Tuple{BaseSpace,Integer}, (dom, j)::Tupl
 
 # Symmetric space
 
-domain(::Laplacian, s::SymmetricSpace{<:BaseSpace}) = domain(Derivative(2), s)
-
-codomain(::Laplacian, s::SymmetricSpace{<:BaseSpace}) = codomain(Derivative(2), s)
+_image(::Laplacian, s::BaseSpace, g::GroupElement) = _image(Derivative(2), s, g)
+_preimage(::Laplacian, s::BaseSpace, g::GroupElement) = _preimage(Derivative(2), s, g)
 
 _coeftype(::Laplacian, s::SymmetricSpace{<:BaseSpace}, ::Type{T}) where {T} =
     promote_type(real(_coeftype(Derivative(2), s, T)), T)
 
-# Δ is diagonal with the symbol -(ω₁²k₁² + … + ω_N²k_N²), so the Laplacian of an invariant sequence keeps
-# the symmetries whose lattice automorphism preserves the symbol, unchanged; the others are dropped, as
-# for the partial evaluation
-function _laplacian_symmetry(s::SymmetricSpace{<:TensorSpace{<:NTuple{N,Fourier}}}) where {N}
-    w2 = map(ω -> ω*ω, frequency(s))
-    G = symmetry(s)
-    return unsafe_group!(Set{eltype(elements(G))}(g for g ∈ elements(G) if _preserves_symbol(g, w2)))
-end
+# kept if β preserves the symbol -(ω₁²k₁² + … + ω_N²k_N²)
+_image(::Laplacian, s::TensorSpace{<:NTuple{N,Fourier}}, g::GroupElement{N}) where {N} =
+    _preserves_symbol(g, map(ω -> ω*ω, frequency(s))) ? g : nothing
+_preimage(Δ::Laplacian, s::TensorSpace{<:NTuple{N,Fourier}}, g::GroupElement{N}) where {N} = _image(Δ, s, g)
 
 function _preserves_symbol(g::GroupElement{N}, w2::NTuple{N,Number}) where {N}
     β = g.lattice_aut.matrix
@@ -69,16 +64,6 @@ function _preserves_symbol(g::GroupElement{N}, w2::NTuple{N,Number}) where {N}
         (i == j ? _safe_isequal(v, w2[i]) : _safe_iszero(v)) || return false
     end
     return true
-end
-
-function domain(::Laplacian, s::SymmetricSpace{<:TensorSpace{<:NTuple{N,Fourier}}}) where {N}
-    G = _laplacian_symmetry(s)
-    return G == symmetry(s) ? s : SymmetricSpace(desymmetrize(s), G)
-end
-
-function codomain(::Laplacian, s::SymmetricSpace{<:TensorSpace{<:NTuple{N,Fourier}}}) where {N}
-    G = _laplacian_symmetry(s)
-    return G == symmetry(s) ? s : SymmetricSpace(desymmetrize(s), G)
 end
 
 _coeftype(Δ::Laplacian, s::SymmetricSpace{<:TensorSpace{<:NTuple{N,Fourier}}}, ::Type{T}) where {N,T} =

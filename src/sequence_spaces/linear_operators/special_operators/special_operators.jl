@@ -27,7 +27,21 @@ for S ∈ (:UniformScalingOperator, :Evaluation, :Derivative, :Integral, :Laplac
 end
 
 for S ∈ (:Evaluation, :Derivative, :Integral, :Laplacian, :Scale, :Shift)
+    # Symmetric space
+
     @eval begin
+        function domain(A::$S, s::SymmetricSpace)
+            V = domain(A, desymmetrize(s))
+            V isa UndefSpace && return UndefSpace()
+            return _symmetric_space(s, V, _preimage_symmetry(A, desymmetrize(s), symmetry(s)))
+        end
+
+        codomain(A::$S, s::SymmetricSpace) =
+            _symmetric_space(s, codomain(A, desymmetrize(s)), _image_symmetry(A, desymmetrize(s), symmetry(s)))
+
+        _coeftype(A::$S, s::SymmetricSpace, ::Type{T}) where {T} =
+            _symtype(symmetry(s), _coeftype(A, desymmetrize(s), T))
+
         function _apply!(c::Sequence{<:SymmetricSpace}, A::$S, a::Sequence{<:SymmetricSpace})
             @inbounds for k ∈ indices(space(c))
                 c[k] = zero(eltype(c))

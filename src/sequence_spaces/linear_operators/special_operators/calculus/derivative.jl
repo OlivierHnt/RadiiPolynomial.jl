@@ -141,35 +141,40 @@ end
 
 # Symmetric space
 
-function domain(D::Derivative, s::SymmetricSpace)
-    V = domain(D, desymmetrize(s))
-    G = unsafe_group!(Set(_groupelem_antiderivative(D, g, desymmetrize(s))
-                  for g ∈ elements(symmetry(s))))
-    return SymmetricSpace(V, G)
+# (β, θ, φ) ↦ (β, θ + sgn Σⱼ nⱼκⱼ, φ); `sgn = -1` for the integral
+_image(D::Derivative, s::NoSymSpace, g::GroupElement) = _calculus_image(g, s, order(D), 1)
+_preimage(D::Derivative, s::NoSymSpace, g::GroupElement) = _calculus_image(g, s, order(D), -1)
+
+function _calculus_image(g::GroupElement, s::NoSymSpace, n::Union{Int,Tuple{Vararg{Int}}}, sgn::Int)
+    θ = _calculus_angle(g, _factors(s), _astuple(n))
+    return isnothing(θ) ? nothing : GroupElement(g.lattice_aut, Cocycle(g.cocycle.angle + sgn * θ, g.cocycle.phase))
 end
 
-function _groupelem_antiderivative(D::Derivative, g::GroupElement, ::Fourier)
-    c = g.lattice_aut.matrix[1]^order(D)
-    new_va = Cocycle(g.cocycle.angle + (c == -1), # the sign c = ±1 adds a half turn when negative
-                     g.cocycle.phase)
-    return GroupElement(g.lattice_aut, new_va)
+function _calculus_angle(g::GroupElement{N}, s::NTuple{N,BaseSpace}, n::NTuple{N,Int}) where {N}
+    β = g.lattice_aut.matrix
+    θ = 0//1
+    @inbounds for j ∈ 1:N
+        iszero(n[j]) && continue
+        # (βk)ⱼ = ±kₘ, with the same order and basis
+        m = findfirst(!iszero, β[j,:])
+        all(i -> (i == m) | iszero(β[j,i]), 1:N) && (n[m] == n[j]) && _same_basis(s[j], s[m]) || return nothing
+        κ = _chain_rule_angle(s[j], β[j,m], g.cocycle.phase[j])
+        isnothing(κ) && return nothing
+        θ += n[j] * κ
+    end
+    return θ
 end
 
-function codomain(D::Derivative, s::SymmetricSpace)
-    V = codomain(D, desymmetrize(s))
-    G = unsafe_group!(Set(_groupelem_derivative(D, g, desymmetrize(s)) for g ∈ elements(symmetry(s))))
-    return SymmetricSpace(V, G)
-end
+# κⱼ: 1 for k ↦ -k (Fourier), φ (Taylor, Chebyshev)
+_chain_rule_angle(::Taylor, β::Int, φ::Rational{Int}) = β == 1 ? φ : nothing
+_chain_rule_angle(::Fourier, β::Int, ::Rational{Int}) = β == 1 ? 0//1 : β == -1 ? 1//1 : nothing
+_chain_rule_angle(::Chebyshev, β::Int, φ::Rational{Int}) = β == 1 ? φ : nothing
 
-function _groupelem_derivative(D::Derivative, g::GroupElement, ::Fourier)
-    c = g.lattice_aut.matrix[1]^order(D)
-    new_va = Cocycle(g.cocycle.angle + (c == -1), # the sign c = ±1 adds a half turn when negative
-                     g.cocycle.phase)
-    return GroupElement(g.lattice_aut, new_va)
-end
+_same_basis(::BaseSpace, ::BaseSpace) = false
+_same_basis(::Taylor, ::Taylor) = true
+_same_basis(::Fourier, ::Fourier) = true # the frequencies may differ
+_same_basis(::Chebyshev, ::Chebyshev) = true
 
-_coeftype(D::Derivative, s::SymmetricSpace, ::Type{T}) where {T} =
-    _symtype(symmetry(s), _coeftype(D, desymmetrize(s), T))
 
 
 

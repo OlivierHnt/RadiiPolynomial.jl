@@ -170,35 +170,18 @@ end
 
 # Symmetric space
 
-function domain(I::Integral{<:Evaluation}, s::SymmetricSpace)
-    V = domain(I, desymmetrize(s))
-    V isa UndefSpace && return UndefSpace()
-    G = unsafe_group!(Set(_groupelem_integral(g, desymmetrize(s)) for g ∈ elements(symmetry(s))))
-    return SymmetricSpace(V, G)
+function _image(ℐ::Integral, s::NoSymSpace, g::GroupElement)
+    g′ = _calculus_image(g, s, order(ℐ), -1)
+    return isnothing(g′) ? nothing : _condition_image(g′, s, _integral_value(condition(ℐ)))
 end
+_preimage(ℐ::Integral, s::NoSymSpace, g::GroupElement) = _calculus_image(g, s, order(ℐ), 1)
 
-function codomain(I::Integral{Evaluation{Nothing}}, s::SymmetricSpace)
-    V = codomain(I, desymmetrize(s))
-    G = unsafe_group!(Set(_groupelem_integral(g, desymmetrize(s)) for g ∈ elements(symmetry(s))))
-    return SymmetricSpace(V, G)
-end
-# the condition adds a constant: only the symmetries keeping the constant coefficient remain
-codomain(::Integral{<:Evaluation{<:Number}}, s::SymmetricSpace) =
-    _compatible_space_with_constant_index(codomain(Integral(), s))
-
-function _groupelem_integral(g::GroupElement, ::Fourier)
-    c = g.lattice_aut.matrix[1]
-    new_va = Cocycle(g.cocycle.angle + (c == -1), # the sign c = ±1 adds a half turn when negative
-                     g.cocycle.phase)
-    return GroupElement(g.lattice_aut, new_va)
-end
-
-_coeftype(I::Integral{<:Evaluation}, s::SymmetricSpace, ::Type{T}) where {T} =
-    _symtype(symmetry(s), _coeftype(I, desymmetrize(s), T))
-
-domain(::Integral{Nothing}, s::SymmetricSpace{<:BaseSpace}) = s
-
-codomain(::Integral{Nothing}, s::SymmetricSpace{<:BaseSpace}) = s
+# kept if θ = 0 or σ_g fixes the value; in several variables, if σ_g fixes the slice
+_condition_image(g::GroupElement, ::BaseSpace, ::Nothing) = g
+_condition_image(g::GroupElement, s::BaseSpace, c::Number) =
+    iszero(g.cocycle.angle) || _fixes_point(s, c, g.lattice_aut.matrix[1], g.cocycle.phase[1]) ? g : nothing
+_condition_image(g::GroupElement{N}, s::TensorSpace{<:NTuple{N,BaseSpace}}, x::NTuple{N,Union{Nothing,Number}}) where {N} =
+    _fixes_slice(g, spaces(s), x) ? g : nothing
 
 _coeftype(::Integral{Nothing}, ::SymmetricSpace{<:BaseSpace}, ::Type{T}) where {T} = T
 

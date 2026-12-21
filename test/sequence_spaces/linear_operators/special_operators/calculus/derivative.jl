@@ -177,6 +177,51 @@
         c2 = differentiate(expected)
         @test space(c2) == sE
         @test c2 == differentiate(a, 2)
+
+        @testset "image of the group" begin
+            F, T, C = Fourier(2, 1.0), Taylor(4), Chebyshev(4)
+            for s ∈ (sE, sO, evensym(T), oddsym(T), evensym(C), oddsym(C)), n ∈ 0:3
+                test_image_symmetry(Derivative(n), symseq(s))
+            end
+            @test codomain(∂¹, evensym(T)) == oddsym(Taylor(3))
+            @test codomain(∂¹, oddsym(C)) == evensym(Chebyshev(3))
+            @test domain(∂¹, oddsym(Taylor(3))) == evensym(T)
+            @test domain(∂¹, evensym(C)) == UndefSpace()
+
+            # a(e^{2iπ/3} x) = a(x)
+            s₃ = SymmetricSpace(Taylor(6), Group(GroupElement(LatticeAut([1;;]), Cocycle(0//1, [2//3]))))
+            @test codomain(∂¹, s₃) == SymmetricSpace(Taylor(5), Group(GroupElement(LatticeAut([1;;]), Cocycle(2//3, [2//3]))))
+            @test domain(∂¹, codomain(∂¹, s₃)) == s₃
+            test_image_symmetry(∂¹, symseq(s₃))
+            test_image_symmetry(Derivative(2), symseq(s₃))
+
+            for s ∈ (sE ⊗ oddsym(T), oddsym(C) ⊗ sO, evensym(T) ⊗ C), n ∈ ((1, 0), (0, 1), (1, 2))
+                test_image_symmetry(Derivative(n), symseq(s))
+            end
+            @test codomain(Derivative(1, 1), sE ⊗ oddsym(T)) == oddsym(F) ⊗ evensym(Taylor(3))
+
+            # the elements exchanging the two variables are kept for equal orders
+            exchange(s) = SymmetricSpace(s ⊗ s, Group(GroupElement(LatticeAut([0 1 ; 1 0]), Cocycle(0//1, [0//1, 0//1]))))
+            for n ∈ ((1, 1), (2, 2)), s ∈ (d4sym(F ⊗ F), exchange(T), exchange(C), exchange(oddsym(T)))
+                @test length(elements(symmetry(codomain(Derivative(n), s)))) == length(elements(symmetry(s)))
+                test_image_symmetry(Derivative(n), symseq(s))
+            end
+            @test domain(Derivative(1, 1), codomain(Derivative(1, 1), d4sym(F ⊗ F))) == d4sym(F ⊗ F)
+            sω = d4sym(F ⊗ Fourier(2, 2.0)) # different frequencies
+            @test length(elements(symmetry(codomain(Derivative(1, 1), sω)))) == 8
+            test_image_symmetry(Derivative(1, 1), symseq(sω))
+            @test length(elements(symmetry(codomain(Derivative(1, 0), exchange(T))))) == 1
+            test_image_symmetry(Derivative(1, 0), symseq(exchange(T)))
+
+            sd = d4sym(F ⊗ F)
+            mixing = filter(g -> g.lattice_aut.matrix[1,1] == 0, collect(elements(symmetry(sd))))
+            @test length(mixing) == 4
+            for n ∈ ((1, 0), (2, 1), (3, 1))
+                @test length(elements(symmetry(codomain(Derivative(n), sd)))) == 4
+                test_image_symmetry(Derivative(n), symseq(sd); dropped = mixing)
+            end
+            @test codomain(Derivative(1, 0), sd) == oddsym(F) ⊗ sE
+        end
     end
 
     @testset "InfiniteSequence error propagation" begin

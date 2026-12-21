@@ -110,35 +110,16 @@ end
 
 # Symmetric space
 
-# on a Fourier axis the scale dilates the indices, k ↦ γk, and on a Taylor axis it multiplies the k-th
-# coefficient by γ^k; a Chebyshev axis only admits γ = 1. Writing Γ for the diagonal matrix of the Fourier
-# scales (1 elsewhere) and τ(k) = ∏ γ_l^{k_l} over the Taylor axes, the symmetry a_k = α(k) a_{βk} becomes
-#     c_k = α(Γ⁻¹k) c_{ΓβΓ⁻¹k}    whenever τ∘β = τ,
-# so the scaled sequence is invariant under the elements with ΓβΓ⁻¹ integer and τ∘β = τ, transformed into
-# the automorphism ΓβΓ⁻¹ with the phase Γ⁻¹φ; the other elements are no longer symmetries and are dropped,
-# as for the partial evaluation. The domain inverts the dilation, i.e. uses Γ⁻¹ in place of Γ.
+# (β, θ, φ) ↦ (ΓβΓ⁻¹, θ, Γ⁻¹φ) if ΓβΓ⁻¹ is integer and τ∘β = τ, else dropped
 
-function domain(𝒮::Scale, s::SymmetricSpace)
-    V = domain(𝒮, desymmetrize(s))
-    V isa UndefSpace && return UndefSpace()
-    return SymmetricSpace(V, _scale_symmetry(symmetry(s), desymmetrize(s), 𝒮, -1))
-end
+_image(𝒮::Scale, s::NoSymSpace, g::GroupElement) = _scale_image(g, _factors(s), _astuple(value(𝒮)), 1)
+_preimage(𝒮::Scale, s::NoSymSpace, g::GroupElement) = _scale_image(g, _factors(s), _astuple(value(𝒮)), -1)
 
-function codomain(𝒮::Scale, s::SymmetricSpace)
-    V = codomain(𝒮, desymmetrize(s))
-    return SymmetricSpace(V, _scale_symmetry(symmetry(s), desymmetrize(s), 𝒮, 1))
-end
-
-_scale_symmetry(G::Group, s::BaseSpace, 𝒮::Scale{<:Number}, direction::Int) =
-    _scale_symmetry(G, (s,), (value(𝒮),), direction)
-_scale_symmetry(G::Group, s::TensorSpace{<:NTuple{N,BaseSpace}}, 𝒮::Scale{<:NTuple{N,Number}}, direction::Int) where {N} =
-    _scale_symmetry(G, spaces(s), value(𝒮), direction)
-
-function _scale_symmetry(G::Group{N,L}, s::NTuple{N,BaseSpace}, γ::NTuple{N,Number}, direction::Int) where {N,L}
+function _scale_image(g::GroupElement{N}, s::NTuple{N,BaseSpace}, γ::NTuple{N,Number}, direction::Int) where {N}
     Γ = map(_index_dilation, s, γ) # k ↦ γk on a Fourier axis, the identity elsewhere
     τ = map(_coefficient_factor, s, γ) # a_k ↦ γ^k a_k on a Taylor axis, the identity elsewhere
     direction == -1 && (Γ = map(inv, Γ))
-    return unsafe_group!(Set{GroupElement{N,L}}(_scale_groupelem(g, Γ) for g ∈ elements(G) if _scale_preserves(g, Γ, τ)))
+    return _scale_preserves(g, Γ, τ) ? _scale_groupelem(g, Γ) : nothing
 end
 
 function _index_dilation(::Fourier, γ::Number)
@@ -176,8 +157,6 @@ _scale_groupelem(g::GroupElement{N}, Γ::NTuple{N,Rational{Int}}) where {N} = Gr
     LatticeAut(StaticArrays.SMatrix{N,N,Int}(_conjugate_lattice_aut(g.lattice_aut.matrix, Γ))),
     Cocycle(g.cocycle.angle, map(/, g.cocycle.phase, Γ)))
 
-_coeftype(𝒮::Scale, s::SymmetricSpace, ::Type{T}) where {T} =
-    _symtype(symmetry(s), _coeftype(𝒮, desymmetrize(s), T))
 
 
 

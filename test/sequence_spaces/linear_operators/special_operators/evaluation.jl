@@ -192,6 +192,7 @@ end
         cs4 = codomain(Evaluation(x), s4)
         @test desymmetrize(cs4) == Fourier(0, 1.0) ⊗ Fourier(0, 1.0)
         @test indices(cs4) == [(0, 0)]
+        @test symmetry(cs4) == symmetry(s4)
 
         @test domain(Evaluation((0.3, nothing)), s4) == UndefSpace()
         @test domain(Evaluation((nothing, nothing)), s4) == s4
@@ -227,6 +228,60 @@ end
         a11 = Sequence(s11, ComplexF64[(1 + 0.4im) / (1 + sum(abs, k))^2 for k ∈ indices(s11)])
         @test indices(space(test_symmetric_evaluation(a11, (0.3, nothing)))) == [(0, 0), (0, 1), (0, 2)]
         @test indices(space(test_symmetric_evaluation(a11, (nothing, 0.3)))) == [(0, 0), (1, 0), (2, 0)]
+
+        @testset "slice mapped to itself" begin
+            F, T, C = Fourier(2, 1.0), Taylor(3), Chebyshev(3)
+            F₀ = Fourier(0, 1.0)
+            elem(β, θ, φ) = GroupElement(LatticeAut(β), Cocycle(θ, Rational{Int}[φ...]))
+
+            # a(-x₁, -x₂) = a(x₁, x₂)
+            sg = SymmetricSpace(F ⊗ F, Group(elem([-1 0 ; 0 -1], 0//1, (0, 0))))
+            @test codomain(Evaluation(0.0, nothing), sg) == codomain(Evaluation(π, nothing), sg) == SymmetricSpace(F₀ ⊗ F, symmetry(sg))
+            @test codomain(Evaluation(nothing, 0.0), sg) == SymmetricSpace(F ⊗ F₀, symmetry(sg))
+            # not known to be 0 or half a period
+            @test codomain(Evaluation(interval(-0.1, 0.1), nothing), sg) == SymmetricSpace(F₀ ⊗ F)
+            @test symmetry(codomain(Evaluation(π, nothing), SymmetricSpace(Fourier(2, 2.0) ⊗ F, symmetry(sg)))) == RadiiPolynomial._trivial_symmetry(Val(2))
+            test_image_symmetry(Evaluation(0.0, nothing), symseq(sg))
+            test_image_symmetry(Evaluation(π, nothing), symseq(sg))
+            test_image_symmetry(Evaluation(0.3, nothing), symseq(sg); dropped = (elem([1 0 ; 0 -1], 0//1, (0, 0)),))
+
+            # a(x₁ + π, x₂ + π) = a(x₁, x₂)
+            sh = SymmetricSpace(F ⊗ F, Group(elem([1 0 ; 0 1], 0//1, (1, 1))))
+            @test codomain(Evaluation(0.0, nothing), sh) == SymmetricSpace(F₀ ⊗ F)
+            test_image_symmetry(Evaluation(0.0, nothing), symseq(sh); dropped = (elem([1 0 ; 0 1], 0//1, (0, 1)),))
+
+            # a(-x₁ - π, x₂) = a(x₁, x₂) fixes x₁ = π/2 only
+            sr = SymmetricSpace(F ⊗ F, Group(elem([-1 0 ; 0 1], 0//1, (1, 0))))
+            @test codomain(Evaluation(0.0, nothing), sr) == codomain(Evaluation(π, nothing), sr) == SymmetricSpace(F₀ ⊗ F)
+
+            # an odd function vanishes at 0: the elements with θ = 0 remain
+            for s ∈ (oddsym(F) ⊗ T, oddsym(T) ⊗ F, oddsym(C) ⊗ F)
+                @test codomain(Evaluation(0.0, nothing), s) == SymmetricSpace(codomain(Evaluation(0.0, nothing), desymmetrize(s)))
+                @test iszero(Evaluation(0.0, nothing) * symseq(s))
+                @test dimension(codomain(Evaluation(0.3, nothing), s)) == dimension(desymmetrize(s)[2])
+                test_image_symmetry(Evaluation(0.0, nothing), symseq(s))
+                test_image_symmetry(Evaluation(0.3, nothing), symseq(s))
+            end
+            @test codomain(Evaluation(0.0, nothing), oddsym(F) ⊗ evensym(F)) == F₀ ⊗ evensym(F)
+            @test indices(codomain(Evaluation(0.0, nothing), oddsym(F) ⊗ oddsym(F))) == indices(F₀ ⊗ evensym(F))
+            for s ∈ (evensym(T) ⊗ oddsym(F), evensym(C) ⊗ evensym(T))
+                @test symmetry(codomain(Evaluation(0.0, nothing), s)) == symmetry(s)
+                test_image_symmetry(Evaluation(0.0, nothing), symseq(s))
+            end
+
+            # the sum with the input keeps its group
+            sc = evensym(F) ⊗ evensym(F)
+            u = symseq(sc)
+            E = project(Evaluation(0.0, 0.0), sc, codomain(Evaluation(0.0, 0.0), sc), ComplexF64)
+            @test space(u(0.0, 0.0) + u) == space(E * u + u) == space(evaluate(u, (0.0, nothing)) + u) == sc
+            @test codomain(Evaluation(0.3, 0.4), sc) == RadiiPolynomial._zero_space(sc)
+
+            sd = d4sym(F ⊗ F)
+            @test codomain(Evaluation(0.0, nothing), sd) == evensym(F₀) ⊗ evensym(F)
+            @test codomain(Evaluation(0.3, nothing), sd) == F₀ ⊗ evensym(F)
+            test_image_symmetry(Evaluation(0.0, nothing), symseq(sd))
+            test_image_symmetry(Evaluation(nothing, π), symseq(sd))
+        end
 
         aI = Sequence(interval(s5), interval.(coefficients(a5)))
         @test in_interval(real(full5(0.3, -0.4, 0.7)), real(aI(interval(0.3), interval(-0.4), interval(0.7))))

@@ -114,20 +114,9 @@ end
 
 # Symmetric space
 
-# the shift by `r` periods turns the symmetry a_k = α(k) a_{βk} into c_k = α(k) e^{2iπ⟨r, k - βk⟩} c_{βk},
-# which moves the phase of the cocycle by 2(I - βᵀ)r; a Taylor or Chebyshev axis only admits the zero
-# shift, so it contributes nothing to `r`
-function domain(𝒮::Shift, s::SymmetricSpace)
-    r = _period_fraction(𝒮, desymmetrize(s))
-    G = unsafe_group!(Set(_groupelem_shift(-r, g) for g ∈ elements(symmetry(s))))
-    return SymmetricSpace(domain(𝒮, desymmetrize(s)), G)
-end
-
-function codomain(𝒮::Shift, s::SymmetricSpace)
-    r = _period_fraction(𝒮, desymmetrize(s))
-    G = unsafe_group!(Set(_groupelem_shift(r, g) for g ∈ elements(symmetry(s))))
-    return SymmetricSpace(codomain(𝒮, desymmetrize(s)), G)
-end
+# the phase moves by 2(I - βᵀ)r, `r` the shift in periods
+_image(𝒮::Shift, s::NoSymSpace, g::GroupElement) = _groupelem_shift(_period_fraction(𝒮, s), g)
+_preimage(𝒮::Shift, s::NoSymSpace, g::GroupElement) = _groupelem_shift(-_period_fraction(𝒮, s), g)
 
 _period_fraction(𝒮::Shift{<:Number}, s::BaseSpace) = StaticArrays.SVector(_period_fraction(value(𝒮), s))
 _period_fraction(𝒮::Shift{<:NTuple{N,Number}}, s::TensorSpace{<:NTuple{N,BaseSpace}}) where {N} =
@@ -147,8 +136,6 @@ function _groupelem_shift(r::StaticArrays.SVector{N,<:Union{Integer,Rational}}, 
     return GroupElement(g.lattice_aut, new_va)
 end
 
-_coeftype(𝒮::Shift, s::SymmetricSpace, ::Type{T}) where {T} =
-    _symtype(symmetry(s), _coeftype(𝒮, desymmetrize(s), T))
 
 
 

@@ -144,7 +144,11 @@ struct Group{N,L}
     end
 end
 
-Group(g::GroupElement{N,L}, h::GroupElement{N,L}...) where {N,L} = unsafe_group!(Set{GroupElement{N,L}}((g, h...)))
+function Group(g::GroupElement{N,L}, h::GroupElement{N,L}...) where {N,L}
+    all(gᵢ -> abs(LinearAlgebra.det(Rational{Int}.(gᵢ.lattice_aut.matrix))) == 1, (g, h...)) ||
+        return throw(ArgumentError("the matrix of a generator must have determinant ±1"))
+    return unsafe_group!(Set{GroupElement{N,L}}((g, h...)))
+end
 
 """
     elements(g::Group)
@@ -290,6 +294,7 @@ struct SymmetricSpace{S<:NoSymSpace,G<:Group,I} <: SequenceSpace
     # representative of `k` (0 if it is not stored) and the angle `θ` (in units of π) such that `a_k = e^{iπθ} a_rep`
     rep_pos_cocycle :: Vector{Tuple{Int,Rational{Int}}}
     function SymmetricSpace(space::S, sym::G) where {S<:NoSymSpace,G<:Group}
+        _check_phase(space, sym)
         inds = indices(space)
         reps, rep_pos_cocycle = lock(_orbit_cache_lock) do
             get!(_orbit_cache, (inds, sym)) do
@@ -301,6 +306,21 @@ struct SymmetricSpace{S<:NoSymSpace,G<:Group,I} <: SequenceSpace
         TI = _indices_type(S)
         return new{S,G,TI}(space, sym, reps::TI, rep_pos_cocycle)
     end
+end
+
+_factors(s::BaseSpace) = (s,)
+_factors(s::TensorSpace) = spaces(s)
+_astuple(x::Tuple) = x
+_astuple(x) = (x,)
+
+# Chebyshev: k ↦ e^{iπφk} is multiplicative only for an integer φ
+function _check_phase(space::NoSymSpace, sym::Group)
+    for (j, sⱼ) ∈ enumerate(_factors(space))
+        sⱼ isa Chebyshev || continue
+        all(g -> isinteger(g.cocycle.phase[j]), elements(sym)) ||
+            return throw(ArgumentError("the phase of the symmetry group must be an integer in a Chebyshev direction"))
+    end
+    return nothing
 end
 
 _reps_indices(v::Vector) = v # tensor case: tuple representatives stay as a plain vector

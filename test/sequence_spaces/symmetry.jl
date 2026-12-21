@@ -89,6 +89,9 @@
         @test length(elements(G)) == 2
         @test GroupElement(LatticeAut([1;;]), Cocycle(0//1, Rational{Int}[0//1])) ∈ elements(G)
 
+        @test_throws ArgumentError Group(GroupElement(LatticeAut([1 1 ; 1 1]), Cocycle(0//1, Rational{Int}[0//1, 0//1])))
+        @test_throws ArgumentError Group(g, GroupElement(LatticeAut([2;;]), Cocycle(0//1, Rational{Int}[0//1])))
+
         # closure: {I, R, R², R³}
         R = GroupElement(LatticeAut([0 -1 ; 1 0]), Cocycle(0//1, Rational{Int}[0//1, 0//1]))
         CG = Group(R)
@@ -239,6 +242,14 @@
         # the order (2, 1) box is not invariant under D₄
         t = d4sym(Fourier(2, 1.0) ⊗ Fourier(2, 1.0))
         @test_throws ArgumentError intersect(t, SymmetricSpace(Fourier(3, 1.0) ⊗ Fourier(1, 1.0)))
+    end
+
+    @testset "Chebyshev: the phase is an integer" begin
+        g(φ...) = GroupElement(LatticeAut(Matrix{Int}(I, length(φ), length(φ))), Cocycle(0//1, Rational{Int}[φ...]))
+        @test_throws ArgumentError SymmetricSpace(Chebyshev(8), Group(g(1//2)))
+        @test_throws ArgumentError SymmetricSpace(Fourier(2, 1.0) ⊗ Chebyshev(8), Group(g(0, 1//2)))
+        @test indices(SymmetricSpace(Taylor(8), Group(g(1//2)))) == 0:4:8
+        @test SymmetricSpace(Fourier(2, 1.0) ⊗ Chebyshev(2), Group(g(1//2, 1))) isa SymmetricSpace
     end
 
     @testset "orbit cache" begin

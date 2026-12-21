@@ -40,8 +40,8 @@ Derivative(order::Int...) = Derivative(order)
 
 order(𝒟::Derivative) = 𝒟.order
 
-Base.:*(𝒟₁::Derivative{Int}, 𝒟₂::Derivative{Int}) = Derivative(order(𝒟₁) + order(𝒟₂))
-Base.:*(𝒟₁::Derivative{NTuple{N,Int}}, 𝒟₂::Derivative{NTuple{N,Int}}) where {N} = Derivative(map(+, order(𝒟₁), order(𝒟₂)))
+Base.:∘(𝒟₁::Derivative{Int}, 𝒟₂::Derivative{Int}) = Derivative(order(𝒟₁) + order(𝒟₂))
+Base.:∘(𝒟₁::Derivative{NTuple{N,Int}}, 𝒟₂::Derivative{NTuple{N,Int}}) where {N} = Derivative(map(+, order(𝒟₁), order(𝒟₂)))
 
 Base.:^(𝒟::Derivative{Int}, n::Integer) = Derivative(order(𝒟) * n)
 Base.:^(𝒟::Derivative{<:Tuple{Vararg{Int}}}, n::Integer) = Derivative(map(αᵢ -> *(αᵢ, n), order(𝒟)))

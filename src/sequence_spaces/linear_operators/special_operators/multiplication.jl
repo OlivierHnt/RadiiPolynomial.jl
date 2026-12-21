@@ -30,11 +30,14 @@ Base.:^(ℳ::Multiplication, n::Integer) = Multiplication(sequence(ℳ) ^ n)
 
 for f ∈ (:+, :-, :*)
     @eval begin
-        Base.$f(ℳ₁::Multiplication, ℳ₂::Multiplication) = Multiplication($f(sequence(ℳ₁), sequence(ℳ₂)))
         Base.$f(a::Number, ℳ::Multiplication) = Multiplication($f(a, sequence(ℳ)))
         Base.$f(ℳ::Multiplication, a::Number) = Multiplication($f(sequence(ℳ), a))
     end
 end
+
+Base.:+(ℳ₁::Multiplication, ℳ₂::Multiplication) = Multiplication(sequence(ℳ₁) + sequence(ℳ₂))
+Base.:-(ℳ₁::Multiplication, ℳ₂::Multiplication) = Multiplication(sequence(ℳ₁) - sequence(ℳ₂))
+Base.:∘(ℳ₁::Multiplication, ℳ₂::Multiplication) = Multiplication(sequence(ℳ₁) * sequence(ℳ₂))
 
 Base.:/(ℳ::Multiplication, a::Number) = Multiplication(/(sequence(ℳ), a))
 Base.:\(a::Number, ℳ::Multiplication) = Multiplication(\(a, sequence(ℳ)))

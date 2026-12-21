@@ -12,7 +12,7 @@ end
     @testset "arithmetic acts on the underlying sequence" begin
         a = Sequence(Taylor(2), [1.0, -1.0, 1.0])
         ℳ = Multiplication(a)
-        for (𝒪, expected) ∈ ((ℳ*ℳ, a*a), (ℳ-(-ℳ), a+a), (1-ℳ, 1-a), (ℳ^2, a*a), (2\ℳ, 2\a))
+        for (𝒪, expected) ∈ ((ℳ*ℳ, a*a), (ℳ∘ℳ, a*a), (ℳ-(-ℳ), a+a), (1-ℳ, 1-a), (ℳ^2, a*a), (2\ℳ, 2\a))
             @test sequence(𝒪) == expected
         end
     end

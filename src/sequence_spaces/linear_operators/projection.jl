@@ -77,8 +77,8 @@ Base.:+(A::LinearOperator, P::Projection) = A + project(P, P.space, P.space, pro
 Base.:-(P::Projection, A::LinearOperator) = project(P, P.space, P.space, promote_type(eltype(P), eltype(A))) - A
 Base.:-(A::LinearOperator, P::Projection) = A - project(P, P.space, P.space, promote_type(eltype(P), eltype(A)))
 
-Base.:*(P₁::Projection, P₂::Projection) = Projection(intersect(P₁.space, P₂.space))
 Base.:∘(P₁::Projection, P₂::Projection) = Projection(intersect(P₁.space, P₂.space))
+Base.:*(P₁::Projection, P₂::Projection) = P₁ ∘ P₂ # needed to resolve method ambiguity
 
 Base.:*(A::LinearOperator, P::Projection) = project(A, P.space, codomain(A), _coeftype(A, P.space, eltype(P))) # needed to resolve method ambiguity
 Base.:*(P::Projection, A::LinearOperator) = project(A, domain(A), P.space, _coeftype(P, codomain(A), eltype(A))) # needed to resolve method ambiguity
